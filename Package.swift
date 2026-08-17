@@ -130,5 +130,11 @@ let package = Package(
             dependencies: ["CoreDomain", "TestSupport"],
             path: "Tests/ContractTests"
         ),
+        // A1：CalendarCore 领域路径测试（纯 Swift，双端可跑）。
+        .testTarget(
+            name: "CalendarCoreTests",
+            dependencies: ["CalendarCore", "CoreDomain", "TestSupport"],
+            path: "Tests/CalendarCoreTests"
+        ),
     ]
 )

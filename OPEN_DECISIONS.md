@@ -16,6 +16,7 @@
 | OD-09 | ~~git 提交者身份未配置~~ 已解除（2026-08-17） | 提交历史 | 已采用 GitHub 身份，继续使用 `git -c` 内联方式，不修改全局 config | 见“已解除” |
 | OD-10 | ~~本机无 Swift 工具链~~ 已解除（2026-08-17） | 全部测试 | Swift 6.3.3 已装（Windows），swift build/test 全绿 | 见“已解除” |
 | OD-11 | 双端环境差异：A 为 Windows + Swift 6.3.3（swift test 已验证），B 为 macOS + Xcode | 合同测试复验、Line ending、构建脚本 | 契约/测试保持平台无关（纯 Swift + XCTest）；B 首次拉取后在 macOS 复跑 swift test 并回报 | B 首次消费 Gate 1 时确认 |
+| OD-12 | EventKitCalendarProvider 适配器未实现（A 侧 Windows 无 EventKit SDK，按 Stop rules 不发明 API） | CalendarCore 真实数据链路；A2/A6 在此之前使用 FakeCalendarProvider | 领域路径（稳定键/标准化/手动重要日）已交付并验证（ADR-0007）；契约 CalendarProviding 不变 | macOS/Xcode 侧（A 或 B 协助）提供 EKEventStore 授权/occurrence/变化通知证据后实现并补合同测试 |
 
 ## 已解除
 

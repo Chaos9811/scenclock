@@ -15,7 +15,7 @@
 | 协议 | 实现方 | 消费方 | 关键语义 |
 |---|---|---|---|
 | `ClockProviding` | TestSupport.FixedClock / SystemClock | 所有时间计算 | 测试禁止 SystemClock |
-| `CalendarProviding` | A1 EventKitCalendarProvider | A2/A6 | 启动不弹权限；失败不产生取消闹钟命令 |
+| `CalendarProviding` | A1 EventKitCalendarProvider（待 macOS SDK 证据，OD-12；当前 TestSupport.FakeCalendarProvider） | A2/A6 | 启动不弹权限；失败不产生取消闹钟命令；候选资格用 `isQualifiedForPlanning`（ADR-0007） |
 | `WeatherProviding` | A3 WeatherKitProvider | A6 | 失败抛 `weatherUnavailable` |
 | `AlarmPlanCommanding` | **B1 AlarmCore** | ConfirmationFeature(A4) | 幂等；失败抛 AppError；只有双成功才返回 Receipt |
 | `AlarmPlanStoring` | B1 | B1/B6 | SwiftData 实体不出边界 |
