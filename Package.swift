@@ -19,6 +19,8 @@ let package = Package(
         .library(name: "PlanningCore", targets: ["PlanningCore"]),
         .library(name: "CalendarCore", targets: ["CalendarCore"]),
         .library(name: "WeatherCore", targets: ["WeatherCore"]),
+        // A6：计划生命周期与设置服务（ADR-0008；新增模块属公共配置变更，已在 ADR 记录）。
+        .library(name: "LifecycleCore", targets: ["LifecycleCore"]),
         .library(name: "AlarmCore", targets: ["AlarmCore"]),
         .library(name: "WakeSessionCore", targets: ["WakeSessionCore"]),
         .library(name: "AudioCore", targets: ["AudioCore"]),
@@ -54,6 +56,12 @@ let package = Package(
             name: "WeatherCore",
             dependencies: ["CoreDomain"],
             path: "Packages/WeatherCore/Sources"
+        ),
+        // A6：应用层协调器与设置 Store（纯 Swift；依赖方向 Coordinator -> CoreDomain）。
+        .target(
+            name: "LifecycleCore",
+            dependencies: ["CoreDomain", "CalendarCore", "PlanningCore", "WeatherCore"],
+            path: "Packages/LifecycleCore/Sources"
         ),
 
         // ── B 的运行时与体验模块（A0 仅提供骨架占位）────────────
@@ -147,6 +155,12 @@ let package = Package(
             name: "WeatherCoreTests",
             dependencies: ["WeatherCore", "CoreDomain", "TestSupport"],
             path: "Tests/WeatherCoreTests"
+        ),
+        // A6：LifecycleCore 刷新管线/设置 Store/持久化/删除测试（纯 Swift，双端可跑）。
+        .testTarget(
+            name: "LifecycleCoreTests",
+            dependencies: ["LifecycleCore", "CoreDomain", "CalendarCore", "PlanningCore", "WeatherCore", "TestSupport"],
+            path: "Tests/LifecycleCoreTests"
         ),
     ]
 )

@@ -19,6 +19,7 @@
 | OD-12 | EventKitCalendarProvider 适配器未实现（A 侧 Windows 无 EventKit SDK，按 Stop rules 不发明 API） | CalendarCore 真实数据链路；A2/A6 在此之前使用 FakeCalendarProvider | 领域路径（稳定键/标准化/手动重要日）已交付并验证（ADR-0007）；契约 CalendarProviding 不变 | macOS/Xcode 侧（A 或 B 协助）提供 EKEventStore 授权/occurrence/变化通知证据后实现并补合同测试 |
 | OD-13 | A1 契约的 Commitment 无“日历优先级”字段，A2 排序暂不消费该因子 | CommitmentSelection 评分规则 | 评分只用已有字段（手动标记/关键词/接受状态/地点链接/模板匹配/时间次序）；若产品要求优先级参与排序，需 CR 扩展 Commitment | 产品提出需求时发起 CR |
 | OD-14 | WeatherKit 适配器未实现（A 侧 Windows 无 WeatherKit SDK，按 Stop rules 不发明 API；中国区数据/配额未知，与 OD-08 关联） | WeatherCore 真实数据链路；A6 在此之前使用 FakeWeatherProvider | 领域路径（条件码词汇/阈值引擎/单动作建议/场景描述符/缓存/归因契约）已交付并验证（ADR-0004）；契约 WeatherProviding 不变 | macOS/Xcode 侧提供 WeatherKit 授权/小时预报/severe alert 证据后实现 Adapter（WeatherKit 类型不得离开 Adapter）并补合同测试 |
+| OD-15 | SwiftData 持久化适配器缓行（A 侧 Windows 无 SwiftData；iOS 侧 Store/迁移策略未定） | LifecycleCore 设置持久化（ADR-0008 §2） | 领域 Store 只依赖 SettingsBacking 端口；已交付 InMemorySettingsBacking（测试/无磁盘场景）与 JSONFileSettingsBacking（原子写入，重启恢复已验证） | 若采用 SwiftData 或共享 Schema，必须先提 CR（含迁移说明与删除协调影响），再实现 SettingsBacking 适配器 |
 
 ## 已解除
 
