@@ -111,14 +111,15 @@ let package = Package(
             dependencies: ["CoreDomain"],
             path: "Packages/OnboardingFeature/Sources"
         ),
+        // A4：展示层只消费领域 View State；依赖均为 A 属模块（公共配置变更已在 A4 报告记录）。
         .target(
             name: "TomorrowFeature",
-            dependencies: ["CoreDomain"],
+            dependencies: ["CoreDomain", "PlanningCore", "WeatherCore", "LifecycleCore"],
             path: "Packages/TomorrowFeature/Sources"
         ),
         .target(
             name: "ConfirmationFeature",
-            dependencies: ["CoreDomain"],
+            dependencies: ["CoreDomain", "PlanningCore"],
             path: "Packages/ConfirmationFeature/Sources"
         ),
 
@@ -161,6 +162,22 @@ let package = Package(
             name: "LifecycleCoreTests",
             dependencies: ["LifecycleCore", "CoreDomain", "CalendarCore", "PlanningCore", "WeatherCore", "TestSupport"],
             path: "Tests/LifecycleCoreTests"
+        ),
+        // A4：三个 A 属 Feature 的展示层测试（纯 Swift，双端可跑；SwiftUI 视图层缓行至 macOS）。
+        .testTarget(
+            name: "OnboardingFeatureTests",
+            dependencies: ["OnboardingFeature", "CoreDomain", "TestSupport"],
+            path: "Tests/OnboardingFeatureTests"
+        ),
+        .testTarget(
+            name: "TomorrowFeatureTests",
+            dependencies: ["TomorrowFeature", "LifecycleCore", "PlanningCore", "WeatherCore", "CoreDomain", "TestSupport"],
+            path: "Tests/TomorrowFeatureTests"
+        ),
+        .testTarget(
+            name: "ConfirmationFeatureTests",
+            dependencies: ["ConfirmationFeature", "CoreDomain", "PlanningCore", "TestSupport"],
+            path: "Tests/ConfirmationFeatureTests"
         ),
     ]
 )

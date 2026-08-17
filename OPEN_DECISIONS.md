@@ -20,6 +20,8 @@
 | OD-13 | A1 契约的 Commitment 无“日历优先级”字段，A2 排序暂不消费该因子 | CommitmentSelection 评分规则 | 评分只用已有字段（手动标记/关键词/接受状态/地点链接/模板匹配/时间次序）；若产品要求优先级参与排序，需 CR 扩展 Commitment | 产品提出需求时发起 CR |
 | OD-14 | WeatherKit 适配器未实现（A 侧 Windows 无 WeatherKit SDK，按 Stop rules 不发明 API；中国区数据/配额未知，与 OD-08 关联） | WeatherCore 真实数据链路；A6 在此之前使用 FakeWeatherProvider | 领域路径（条件码词汇/阈值引擎/单动作建议/场景描述符/缓存/归因契约）已交付并验证（ADR-0004）；契约 WeatherProviding 不变 | macOS/Xcode 侧提供 WeatherKit 授权/小时预报/severe alert 证据后实现 Adapter（WeatherKit 类型不得离开 Adapter）并补合同测试 |
 | OD-15 | SwiftData 持久化适配器缓行（A 侧 Windows 无 SwiftData；iOS 侧 Store/迁移策略未定） | LifecycleCore 设置持久化（ADR-0008 §2） | 领域 Store 只依赖 SettingsBacking 端口；已交付 InMemorySettingsBacking（测试/无磁盘场景）与 JSONFileSettingsBacking（原子写入，重启恢复已验证） | 若采用 SwiftData 或共享 Schema，必须先提 CR（含迁移说明与删除协调影响），再实现 SettingsBacking 适配器 |
+| OD-16 | A4 的 SwiftUI 视图层无法在 Windows 交付（工具链无 SwiftUI 模块，swiftc -typecheck 已证实）；本次只交付展示层领域模型与测试 | Onboarding/Tomorrow/Confirmation Feature 的视图、Preview、无障碍视觉验证 | State/Action/Service 展示层已交付并测试（PLAN_TO_ALARM_HANDOFF.md 记录交接语义）；不发明私有替代 API（Stop rules） | macOS 侧（A 在 B5 前或 B 协助）补薄视图层绑定 State/Action，并附 Preview/无障碍证据 |
+| OD-17 | 同名类型债务：CoreDomain.PlanRefreshOutcome（A0 冻结）与 LifecycleCore.PlanRefreshOutcome（A6 扩展版）并存；A6 的 PlanRefreshCoordinator 未实现冻结协议 PlanRefreshCoordinating（返回类型不同） | 同时 import 两模块的消费方（TomorrowFeatureTests 首次踩到）；B3 按文档装配时需以 LifecycleCore 实际入口为准 | 测试内用模块限定名消歧；不改冻结类型（需 CR） | A 发起 CR：废弃/重命名 CoreDomain 旧版与 PlanRefreshCoordinating，或让协调器重新实现冻结协议；CR 前保持现状 |
 
 ## 已解除
 
