@@ -1,6 +1,6 @@
 # 开发者 B 交接提示词（macOS 首次拉取直接使用）
 
-> 生成方：开发者 A ｜ 生成日期：2026-08-17 ｜ 仓库基线：`main` @ `ab339bc`（A6 已合并）
+> 生成方：开发者 A ｜ 生成日期：2026-08-17 ｜ 仓库基线：`main`（A6 代码交付 = `ab339bc`；本交接文档入库后 HEAD 继续前进，以拉取时 main 为准）
 > 开发包版本：v1.2 ｜ 产品基线：《情境闹钟App_iOS产品框架与使用场景_v1.0.docx》
 > 用法：本文档可直接作为你首次 Codex 会话的系统提示词，或首次拉取后的阅读入口。
 > 配套必读：仓库根 `AGENTS.md`、`Contracts/` 五份契约、`Docs/Coordination/HANDOFFS.md`、`OPEN_DECISIONS.md`。
@@ -17,7 +17,7 @@
    git clone https://github.com/Chaos9811/scenclock.git
    cd scenclock
    ```
-   `git checkout main`，确认 HEAD 为 `ab339bc` 或更新。
+   `git checkout main`；代码基线为 `ab339bc`（A6 交付），HEAD 可能因协调类提交继续前进，不影响消费。
 2. 复跑全量测试完成 **Gate 1 消费确认（OD-11）**：
    ```bash
    swift test   # macOS + Xcode/Swift 工具链
