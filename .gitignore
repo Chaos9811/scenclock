@@ -1,0 +1,24 @@
+# macOS 解压产物与原始开发包（已归档至 Docs/DevPack/，避免乱码文件名入库）
+__MACOSX/
+*Codex*v1.2/
+
+# Xcode / Swift 构建产物
+.DS_Store
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# 密钥与个人数据（AGENTS.md §8.8）
+*.p12
+*.cer
+*.mobileprovision
+*.key
+*.gpg
+secrets/
+
+# 编辑器
+.vscode/
+.idea/

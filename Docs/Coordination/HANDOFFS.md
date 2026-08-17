@@ -1,0 +1,99 @@
+# HANDOFFS.md — 双人交接关口（v1.2 基线）
+
+> 依据《情境闹钟App_双人Codex开发包_v1.2》AGENTS.md 的 6 个交接关口。
+> 每个关口定义：**入口条件 / 交付物 / 出口验收**。关口未通过不得声称完成对应阶段。
+> 验证纪律：没有执行过的测试不得写成通过；模拟器/文档不替代真实验证。
+
+---
+
+## Gate 1 — Foundation（工程基座）✅ 由 A0 交付
+
+**Owner：开发者 A**
+
+- 入口条件：开发包 v1.2 已读；所有权边界已确认。
+- 交付物：
+  - 根 `Package.swift` 聚合 16 模块（ADR-0000，Accepted）；
+  - CoreDomain：ID、领域模型、时间语义、AppError、两个状态机、冻结协议；
+  - TestSupport：FixedClock、NoOp、InMemoryStores、FakeAlarmPlanCommanding、Fixtures；
+  - Contracts/ 五份契约文档（Frozen v0.1）；ADR-0001..0006（Draft）；OPEN_DECISIONS.md。
+- 出口验收：
+  - B 可在不修改 CoreDomain/Contracts 的前提下开始 B0/B1；
+  - `FakeAlarmPlanCommanding` 满足 AlarmPlanCommanding 全部 8 条合同（合同测试基准）；
+  - 已知限制如实登记（无工具链：测试仅编写未执行，见 OD-10）。
+- 状态：**已交付（待 B 侧首次消费确认）**。
+
+## Gate 2 — Plan-to-Alarm（计划 → 闹钟）
+
+**交出方：A（PlanningCore）→ 接收方：B（AlarmCore）**
+
+- 入口条件：Gate 1 通过；A2 PlanningCore 能产出合法 `AlarmPlan`。
+- 交付物（A 提供）：
+  - `AlarmPlan`（全部交接字段，Contracts/DomainModels.md §4）；
+  - `AlarmPlanCommanding.confirmAndSchedule(_:commandID:)` 合同 8 条；
+  - 幂等/重复确认/失败语义的测试夹具（DomainFixtures.makeAlarmPlan）。
+- 交付物（B 提供）：真实 AlarmKit 实现通过同一合同测试套件；
+  `AlarmScheduleReceipt`（state == .scheduled）与恢复路径。
+- 出口验收：合同测试（Tests/ContractTests）对 Fake 与真实实现**同时通过**；
+  排程失败不产生半成品 Receipt；已排程计划拒绝新 commandID。
+- 状态：未开始（依赖 Gate 1 消费确认）。
+
+## Gate 3 — Mock Golden Path（端到端假实现走通）
+
+**Owner：双方**
+
+- 入口条件：Gate 2 通过；A 的 Tomorrow/Confirmation 骨架、B 的 WakeFeature 骨架就位。
+- 交付物：
+  - 一条完整路径：承诺 → 明早计划 → 确认 →（Fake）排程 →（Fake）响铃 → 清醒确认，
+    全程使用 TestSupport 假实现；
+  - 状态机迁移序列断言（AlarmLifecycle + WakeSession，Contracts/StateMachines.md）。
+- 出口验收：Golden Path 集成测试存在且在有工具链环境执行通过；
+  任何一步失败可回放到具体状态迁移。
+- 状态：未开始。
+
+## Gate 4 — Settings & Data Lifecycle（设置与数据生命周期）
+
+**交出方：双方（Schema 属公共协调项）→ 验收：双方 CR**
+
+- 入口条件：Gate 3 通过。
+- 交付物：
+  - SwiftData Schema 提案（公共项：必须经 ADR + 双方 CR，任一方可发起，AGENTS.md 协调规则）；
+  - 删除/重置流程走 `Protocols_Deletion.swift` 冻结协议；
+  - B：SettingsFeature 完整实现；A：模板/日历选择/天气位置 store 落库。
+- 出口验收：删除“我的数据”后无残留（合同测试断言）；
+  Schema 迁移策略有文档；权限申请点与 PRD §17 一致。
+- 状态：未开始。
+
+## Gate 5 — Real Adapter Integration（真实适配器接入）
+
+**Owner：各自模块（A：CalendarCore/WeatherCore；B：AlarmKit/Audio）**
+
+- 入口条件：Gate 4 通过；系统框架证据（真机）已取得。
+- 交付物：
+  - EventKit 类型不出 CalendarCore、WeatherKit 类型不出 WeatherCore（AGENTS.md §6）；
+  - 适配器失败映射到 AppError（不得抛出框架原生类型到域层）；
+  - 每个适配器附真机/SDK 证据（不得凭记忆发明 API）。
+- 出口验收：适配器合同测试与 Fake 版本同套件通过；
+  unavailable 路径不影响已排程闹钟（mustNotCancelScheduledAlarm 断言）。
+- 状态：未开始。
+
+## Gate 6 — Release Reliability（发布可靠性）
+
+**Owner：双方，B 主导闹钟侧**
+
+- 入口条件：Gate 5 通过。
+- 交付物：
+  - 强杀/重启/静音/专注/低电量下的响铃与 WakeSession 恢复证据（真机）；
+  - needsAttention 孤儿闹钟处理流程可复现；
+  - 指标埋点按 Contracts/Events.md（北极星：alarmTriggered → awakeConfirmed）。
+- 出口验收：PRD §13 可靠性清单逐条有证据；凡 best-effort 能力均在文案中标注，
+  不得描述为可靠（AGENTS.md §5.2）。
+- 状态：未开始。
+
+---
+
+## 通用交接规则
+
+1. 交接物 = 代码 + 契约文档 + 测试 +（如涉系统框架）证据记录；四者缺一不交接。
+2. 接收方发现问题：在 OPEN_DECISIONS.md 登记或发起 CR，不得私自修改对方目录。
+3. 契约变更：Contracts/ 版本号升级 + 双方 CR；Draft ADR 未批准前不得在代码中描述为已决策。
+4. B 的起始点：Gate 1 交付 commit（见 A0 最终报告）起即可消费 CoreDomain / TestSupport / Contracts。

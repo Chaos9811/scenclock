@@ -1,0 +1,134 @@
+// swift-tools-version:5.10
+// 情境闹钟 App｜根聚合包（A0 Foundation）
+//
+// 设计意图（见 Docs/ADR/ADR-0000-repository-layout-and-toolchain.md）：
+// - 单一根 Package.swift 通过 path 聚合 Packages/* 全部模块；
+// - 纯 Swift 模块可在任意 Swift 工具链环境构建/测试（Linux/Windows/macOS）；
+// - 依赖系统框架的代码在模块内以 #if canImport(...) 隔离，不产生跨平台编译错误；
+// - 本文件属于公共依赖配置：后续修改需遵守 AGENTS.md 的跨所有权协调规则。
+//
+// 平台声明（iOS 26+）由 macOS 侧的 App target / workspace 固定；
+// 此处不写入 platforms，避免引用当前 SwiftPM 可能不存在的平台版本枚举。
+
+import PackageDescription
+
+let package = Package(
+    name: "SituationAlarm",
+    products: [
+        .library(name: "CoreDomain", targets: ["CoreDomain"]),
+        .library(name: "PlanningCore", targets: ["PlanningCore"]),
+        .library(name: "CalendarCore", targets: ["CalendarCore"]),
+        .library(name: "WeatherCore", targets: ["WeatherCore"]),
+        .library(name: "AlarmCore", targets: ["AlarmCore"]),
+        .library(name: "WakeSessionCore", targets: ["WakeSessionCore"]),
+        .library(name: "AudioCore", targets: ["AudioCore"]),
+        .library(name: "MotionScenes", targets: ["MotionScenes"]),
+        .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        .library(name: "AnalyticsCore", targets: ["AnalyticsCore"]),
+        .library(name: "OnboardingFeature", targets: ["OnboardingFeature"]),
+        .library(name: "TomorrowFeature", targets: ["TomorrowFeature"]),
+        .library(name: "ConfirmationFeature", targets: ["ConfirmationFeature"]),
+        .library(name: "WakeFeature", targets: ["WakeFeature"]),
+        .library(name: "SettingsFeature", targets: ["SettingsFeature"]),
+        .library(name: "TestSupport", targets: ["TestSupport"]),
+    ],
+    targets: [
+        // ── 领域核心（Owner: A）──────────────────────────────
+        .target(
+            name: "CoreDomain",
+            path: "Packages/CoreDomain/Sources"
+        ),
+
+        // ── A 的应用/适配模块 ────────────────────────────────
+        .target(
+            name: "CalendarCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/CalendarCore/Sources"
+        ),
+        .target(
+            name: "PlanningCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/PlanningCore/Sources"
+        ),
+        .target(
+            name: "WeatherCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/WeatherCore/Sources"
+        ),
+
+        // ── B 的运行时与体验模块（A0 仅提供骨架占位）────────────
+        .target(
+            name: "AlarmCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/AlarmCore/Sources"
+        ),
+        .target(
+            name: "WakeSessionCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/WakeSessionCore/Sources"
+        ),
+        .target(
+            name: "AudioCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/AudioCore/Sources"
+        ),
+        .target(
+            name: "DesignSystem",
+            path: "Packages/DesignSystem/Sources"
+        ),
+        .target(
+            name: "MotionScenes",
+            dependencies: ["CoreDomain"],
+            path: "Packages/MotionScenes/Sources"
+        ),
+        .target(
+            name: "AnalyticsCore",
+            dependencies: ["CoreDomain"],
+            path: "Packages/AnalyticsCore/Sources"
+        ),
+        .target(
+            name: "WakeFeature",
+            dependencies: ["CoreDomain", "MotionScenes"],
+            path: "Packages/WakeFeature/Sources"
+        ),
+        .target(
+            name: "SettingsFeature",
+            dependencies: ["CoreDomain"],
+            path: "Packages/SettingsFeature/Sources"
+        ),
+
+        // ── A 的 Feature 模块 ────────────────────────────────
+        .target(
+            name: "OnboardingFeature",
+            dependencies: ["CoreDomain"],
+            path: "Packages/OnboardingFeature/Sources"
+        ),
+        .target(
+            name: "TomorrowFeature",
+            dependencies: ["CoreDomain"],
+            path: "Packages/TomorrowFeature/Sources"
+        ),
+        .target(
+            name: "ConfirmationFeature",
+            dependencies: ["CoreDomain"],
+            path: "Packages/ConfirmationFeature/Sources"
+        ),
+
+        // ── 测试支撑与合同测试 ───────────────────────────────
+        .target(
+            name: "TestSupport",
+            dependencies: ["CoreDomain"],
+            path: "Packages/TestSupport/Sources"
+        ),
+        .testTarget(
+            name: "CoreDomainTests",
+            dependencies: ["CoreDomain", "TestSupport"],
+            path: "Packages/CoreDomain/Tests"
+        ),
+        .testTarget(
+            name: "ContractTests",
+            dependencies: ["CoreDomain", "TestSupport"],
+            path: "Tests/ContractTests"
+        ),
+    ]
+)
