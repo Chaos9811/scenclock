@@ -23,49 +23,81 @@ extension DomainID {
 /// 手动重要日使用 `manual:<本地生成 UUID>` 前缀形式，保证与系统日历键空间不冲突。
 public struct EventID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 命令幂等键。同一次“确认并排程”的重试必须复用同一 CommandID（B1 幂等语义）。
 public struct CommandID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 明早计划 / 已确认闹钟计划的同一性 ID（计划与其闹钟共享一个 ID）。
 public struct AlarmPlanID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 领域封装后的系统主闹钟引用（AlarmKit 原始标识不得越过 AlarmCore 边界）。
 public struct MainAlarmID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// Wake Check 备用闹钟（feature flag 后）的领域引用。
 public struct WakeCheckAlarmID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 一次响铃到清醒确认的会话 ID。
 public struct WakeSessionID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 早晨模板 ID（A6 MorningTemplateStoring）。
 public struct MorningTemplateID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 设备可见日历来源 ID（A1 CalendarCore）。不得按名称猜测提供方（如 Google）。
 public struct CalendarSourceID: DomainID, Codable {
     public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
+    /// 可失败构造：空字符串非法（显式声明，避免 RawRepresentable 自动合成不可失败版本）。
+    public init?(rawValue: String) {
+        guard !rawValue.isEmpty else { return nil }
+        self.rawValue = rawValue
+    }
 }
 
 /// 分钟数时长值类型。

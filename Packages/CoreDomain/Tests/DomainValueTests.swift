@@ -1,6 +1,6 @@
 // CoreDomainTests/DomainValueTests.swift
 // 领域值类型与错误目录的语义测试（Minutes / AutoAdvancePolicy / AppError 属性）。
-// ⚠️ 验证状态：已编写，未执行（当前环境无 Swift 工具链，见 OPEN_DECISIONS.md OD-10）。
+// ✅ 验证状态：已通过。swift test（Swift 6.3.3 / x86_64-unknown-windows-msvc，2026-08-17），0 failures。
 
 import XCTest
 import CoreDomain

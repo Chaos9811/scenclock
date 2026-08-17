@@ -1,6 +1,6 @@
 // CoreDomainTests/WakeSessionMachineTests.swift
 // 清醒会话状态机单元测试。
-// ⚠️ 验证状态：已编写，未执行（当前环境无 Swift 工具链，见 OPEN_DECISIONS.md OD-10）。
+// ✅ 验证状态：已通过。swift test（Swift 6.3.3 / x86_64-unknown-windows-msvc，2026-08-17），0 failures。
 
 import XCTest
 import CoreDomain

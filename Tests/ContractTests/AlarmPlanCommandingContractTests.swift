@@ -7,24 +7,36 @@
 //   任何实现（Fake 或 B1 的真实 AlarmKit 适配器）都必须通过；
 // - B1 接入方式：新建子类并覆写 makeSubject() 返回真实实现（附故障注入手段）。
 //
-// ⚠️ 验证状态：已编写，未执行（当前环境无 Swift 工具链，见 OPEN_DECISIONS.md OD-10）。
+// ⚠️→✅ 验证状态：Fake 基准套件已通过（swift test，Swift 6.3.3 / windows-msvc，2026-08-17）。
+// 抽象基类 5 用例在未覆写时自动跳过（XCTSkip），B1 接入真实实现后同一套件在 macOS 复验。
 
 import XCTest
 import CoreDomain
 import TestSupport
 
 // MARK: - 抽象合同套件（实现无关）
+//
+// 注意：XCTest 会直接实例化并执行本基类。未覆写 makeSubject() 时所有用例
+// 自动跳过（而非 fatalError）；真实验证以子类套件为准。
 
 open class AlarmPlanCommandingContractTests: XCTestCase {
 
     /// 被测实现。子类必须覆写。每次调用返回全新、隔离的实例。
-    open func makeSubject() -> any AlarmPlanCommanding {
-        fatalError("子类必须覆写 makeSubject()")
+    /// 返回 nil 表示未覆写：基类直接运行时全部用例跳过。
+    open func makeSubject() -> (any AlarmPlanCommanding)? {
+        nil
+    }
+
+    private func makeRequiredSubject() throws -> any AlarmPlanCommanding {
+        guard let subject = makeSubject() else {
+            throw XCTSkip("抽象基类：子类必须覆写 makeSubject()")
+        }
+        return subject
     }
 
     /// 合同 1：成功排程必须返回一致回执（state == .scheduled）。
     open func testSuccessReturnsConsistentReceipt() async throws {
-        let subject = makeSubject()
+        let subject = try makeRequiredSubject()
         let plan = DomainFixtures.makeAlarmPlan()
         let commandID = CommandID(rawValue: "contract-cmd-1")!
 
@@ -40,7 +52,7 @@ open class AlarmPlanCommandingContractTests: XCTestCase {
 
     /// 合同 2：同 commandID 重试幂等——返回同一回执，不产生重复闹钟。
     open func testRetryWithSameCommandIDIsIdempotent() async throws {
-        let subject = makeSubject()
+        let subject = try makeRequiredSubject()
         let plan = DomainFixtures.makeAlarmPlan()
         let commandID = CommandID(rawValue: "contract-cmd-retry")!
 
@@ -52,7 +64,7 @@ open class AlarmPlanCommandingContractTests: XCTestCase {
 
     /// 合同 3：已排程计划收到新 commandID 必须抛 alarmPlanAlreadyScheduled（重复确认保护）。
     open func testNewCommandIDOnScheduledPlanIsRejected() async throws {
-        let subject = makeSubject()
+        let subject = try makeRequiredSubject()
         let plan = DomainFixtures.makeAlarmPlan()
 
         _ = try await subject.confirmAndSchedule(plan, commandID: CommandID(rawValue: "contract-cmd-first")!)
@@ -67,7 +79,7 @@ open class AlarmPlanCommandingContractTests: XCTestCase {
 
     /// 合同 3b：重复确认保护只按 AlarmPlanID 判定，不同计划互不影响。
     open func testDifferentPlansScheduleIndependently() async throws {
-        let subject = makeSubject()
+        let subject = try makeRequiredSubject()
         let planA = DomainFixtures.makeAlarmPlan(id: AlarmPlanID(rawValue: "contract-plan-a")!)
         let planB = DomainFixtures.makeAlarmPlan(id: AlarmPlanID(rawValue: "contract-plan-b")!)
 
@@ -81,12 +93,12 @@ open class AlarmPlanCommandingContractTests: XCTestCase {
 
     /// 合同 7：Wake Check 状态如实报告（flag 默认关闭 → behindFeatureFlagDisabled）。
     open func testWakeCheckReportsFeatureFlagState() async throws {
-        let subject = makeSubject()
+        let subject = try makeRequiredSubject()
         let planWithCheck = DomainFixtures.makeAlarmPlan(wakeCheckPolicy: .singleCheck)
         let receipt = try await subject.confirmAndSchedule(planWithCheck, commandID: CommandID(rawValue: "contract-cmd-wc")!)
         XCTAssertEqual(receipt.wakeCheck, .behindFeatureFlagDisabled)
 
-        let subject2 = makeSubject()
+        let subject2 = try makeRequiredSubject()
         let planWithoutCheck = DomainFixtures.makeAlarmPlan(wakeCheckPolicy: .disabled)
         let receipt2 = try await subject2.confirmAndSchedule(planWithoutCheck, commandID: CommandID(rawValue: "contract-cmd-nowc")!)
         XCTAssertEqual(receipt2.wakeCheck, .notApplicable)
@@ -100,7 +112,7 @@ final class FakeAlarmPlanCommandingContractTests: AlarmPlanCommandingContractTes
     private static let scheduleInstant = DomainFixtures.date(
         year: 2026, month: 8, day: 17, hour: 21, minute: 30)
 
-    override func makeSubject() -> any AlarmPlanCommanding {
+    override func makeSubject() -> (any AlarmPlanCommanding)? {
         FakeAlarmPlanCommanding(clock: FixedClock(Self.scheduleInstant))
     }
 

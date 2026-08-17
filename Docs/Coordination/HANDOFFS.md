@@ -20,7 +20,8 @@
   - B 可在不修改 CoreDomain/Contracts 的前提下开始 B0/B1；
   - `FakeAlarmPlanCommanding` 满足 AlarmPlanCommanding 全部 8 条合同（合同测试基准）；
   - 已知限制如实登记（无工具链：测试仅编写未执行，见 OD-10）。
-- 状态：**已交付（待 B 侧首次消费确认）**。
+- 状态：**已交付并验证（2026-08-17）**：Windows 侧 swift build/test 全绿（41 用例 0 failures，见 OD-10）；
+  B（macOS）首次拉取后复跑 `swift test` 确认即完成消费确认（OD-11）。
 
 ## Gate 2 — Plan-to-Alarm（计划 → 闹钟）
 

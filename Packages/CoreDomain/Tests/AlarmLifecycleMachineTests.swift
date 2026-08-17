@@ -1,7 +1,7 @@
 // CoreDomainTests/AlarmLifecycleMachineTests.swift
 // 闹钟生命周期状态机单元测试。
-// ⚠️ 验证状态：已编写，未执行（当前环境无 Swift 工具链，见 OPEN_DECISIONS.md OD-10）。
-// 首次在有工具链环境执行 `swift test` 后，将结果回填 A0 报告 Verification 节。
+// ✅ 验证状态：已通过。swift test（Swift 6.3.3 / x86_64-unknown-windows-msvc，2026-08-17）
+// 全套件 41 用例：36 passed、0 failures、5 skipped（抽象合同基类自动跳过）。
 
 import XCTest
 import CoreDomain

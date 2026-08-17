@@ -5,7 +5,7 @@
 
 | # | 事项 | 影响范围 | 当前处理 | 责任方 / 解除条件 |
 |---|------|----------|----------|--------------------|
-| OD-01 | Xcode workspace 与 App target 装配无法在 Windows 环境完成 | App/ 装配、真机构建 | 根 Package.swift 聚合 16 模块（ADR-0000）；App/ 仅留 README 占位 | macOS 侧集成 PR（B3/B4），双方 CR |
+| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | 根 Package.swift 聚合 16 模块（ADR-0000）；App/ 仅留 README 占位 | B 在 macOS 侧集成 PR（B3/B4），双方 CR |
 | OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 契约按 PRD 语义冻结，实现细节留待真机证据；FakeAlarmPlanCommanding 提供行为基准 | B0 真机证据 → 回填 B 侧 ADR |
 | OD-03 | Wake Check 第二闹钟机制未通过真机验证 | ADR-0002、Configuration flag | feature flag 默认关闭；Receipt.wakeCheck 报告 behindFeatureFlagDisabled | B1 验证后由产品批准开启 |
 | OD-04 | Liquid Glass / iOS 26 UI API 可用性未验证 | DesignSystem、MotionScenes（B）与 Tomorrow/Confirmation（A）的视觉实现 | 骨架只依赖 SwiftUI 通用 API；具体 Glass API 使用待真机/SDK 文档核对后增量引入 | 各自 Owner 在实现 PR 中附 SDK 证据 |
@@ -13,9 +13,11 @@
 | OD-06 | 自动提前阈值（30 分钟）未获产品批准 | ADR-0003、AutoAdvancePolicy 默认值 | 默认 disabled；阈值以常量形式可配置 | 产品批准 → ADR-0003 转 Accepted |
 | OD-07 | 声音正式素材未交付 | ADR-0005、AudioCore（B） | 不生成占位音频；回退合同已冻结 | B2 素材到位 |
 | OD-08 | 严重天气阈值未获产品批准、WeatherKit 区域覆盖未知 | ADR-0004、WeatherCore（A） | 阈值可配置；unavailable 不影响响铃 | A3 真机验证 + 产品批准 |
-| OD-09 | git 提交者身份未配置（本地环境无 user.name/email） | 提交历史 | 使用 `git -c user.name -c user.email` 内联身份提交，不修改全局 config | 用户提供正式身份后统一配置 |
-| OD-10 | 本机无 Swift 工具链，A0 测试仅编写未执行 | 全部测试 | 测试代码按 XCTest 编写并明确标注“未执行”；Verification 如实报告 | macOS / 工具链环境首次 `swift test` 后回填结果 |
+| OD-09 | ~~git 提交者身份未配置~~ 已解除（2026-08-17） | 提交历史 | 已采用 GitHub 身份，继续使用 `git -c` 内联方式，不修改全局 config | 见“已解除” |
+| OD-10 | ~~本机无 Swift 工具链~~ 已解除（2026-08-17） | 全部测试 | Swift 6.3.3 已装（Windows），swift build/test 全绿 | 见“已解除” |
+| OD-11 | 双端环境差异：A 为 Windows + Swift 6.3.3（swift test 已验证），B 为 macOS + Xcode | 合同测试复验、Line ending、构建脚本 | 契约/测试保持平台无关（纯 Swift + XCTest）；B 首次拉取后在 macOS 复跑 swift test 并回报 | B 首次消费 Gate 1 时确认 |
 
 ## 已解除
 
-（暂无）
+- **OD-09（2026-08-17）**：用户确认提交身份为 `Chaos9811 <188430774+Chaos9811@users.noreply.github.com>`（GitHub noreply 邮箱）。A0 root-commit 已 amend 为新作者；后续提交继续用 `git -c` 内联方式，不修改任何 git config。
+- **OD-10（2026-08-17）**：已安装 Swift 6.3.3 Windows 工具链（含 VS Build Tools 2022 + Windows SDK 10.0.26100）。`swift build` 全 16 模块通过；`swift test` 41 用例：36 passed / 0 failures / 5 skipped（抽象合同基类自动跳过）。首轮编译暴露的 39 处错误均为 DomainID 可失败构造缺失，已修复（为契约内语义增强，非破坏性变更）。
