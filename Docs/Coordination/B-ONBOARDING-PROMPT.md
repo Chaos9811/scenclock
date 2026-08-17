@@ -22,7 +22,7 @@
    ```bash
    swift test   # macOS + Xcode/Swift 工具链
    ```
-   预期基线：**178 用例：173 passed / 0 failures / 5 skipped**（5 个 skipped 是抽象合同基类
+   预期基线：**211 用例：206 passed / 0 failures / 5 skipped**（5 个 skipped 是抽象合同基类
    `AlarmPlanCommandingContractTests` 的未覆写用例，等你 B1 接入真实实现后由子类执行）。
    结果与基线不符时，先登记 OPEN_DECISIONS.md 或发起 CR，不要直接改 A 属目录。
 3. 将复跑结果回报（解除 OD-11），然后按第 4 节顺序开工，第一步是 **Prompt B0**（AlarmKit 能力 Spike）。
@@ -38,9 +38,10 @@
 | A2 | PlanningCore（时间推导引擎/唯一承诺选择（歧义感知）/变更策略：受控提前命令、延后永不静默、取消只提示用户） | `7ec779b` | 30 用例全绿 |
 | A3 | WeatherCore（条件码词汇/阈值引擎/确定性单动作建议/场景描述符/缓存/归因契约）+ FakeWeatherProvider；WeatherKit 适配器缓行（OD-14） | `b1c8b55` | 39 用例全绿 |
 | A6 | LifecycleCore（PlanRefreshCoordinator/五个设置 Store/SettingsBacking 持久化端口/A 侧删除参与者/给 B 的设置 View 契约）；ADR-0008；SwiftData 适配器缓行（OD-15） | `ab339bc` | 41 新增用例全绿 |
+| A4 | Onboarding/Tomorrow/Confirmation 展示层（纯 Swift State/Action/Service；无 SwiftUI 视图层，OD-16）+ PLAN_TO_ALARM_HANDOFF.md（字段/错误映射/幂等）；OD-17（PlanRefreshOutcome 同名债务）登记 | `c923d86` | 33 新增用例全绿 |
 
-当前全量：`swift test` **178 用例：173 passed / 0 failures / 5 skipped**（Windows Swift 6.3.3 验证；macOS 复跑即 OD-11）。
-A 侧剩余：A4（明早计划 UI，Windows 无 SwiftUI，届时说明可行边界）与 A5（审查你的实现）。**你的 B3 现在即可消费 A6 的真实接口，不必等 A4。**
+当前全量：`swift test` **211 用例：206 passed / 0 failures / 5 skipped**（Windows Swift 6.3.3 验证；macOS 复跑即 OD-11）。
+A 侧剩余：A5（审查你的实现）。**你的 B3 现在即可消费 A4/A6 的真实展示层与接口。**
 每个模块均有 `Packages/<模块>/README.md` 交付清单与消费接口说明。
 
 ---
@@ -180,7 +181,7 @@ B4 双人纵向集成与发布验证              # integration/MVP-two-person-v
 | OD-05 | “前一晚自动准备”是 best-effort | 不得描述为可靠；文案标注（ADR-0008 §3 已定级 Unsupported） |
 | OD-07 | 声音正式素材未交付 | B2 不生成占位音频，只建资源清单/命名/校验/回退；素材到位再接入 |
 | OD-11 | 双端环境差异；你尚未复跑测试 | **首次拉取后复跑 swift test 并回报**（第 0 节） |
-| 另见 | OD-04（Liquid Glass API 待真机证据，影响你的 DesignSystem/MotionScenes）；OD-15（SwiftData 适配器缓行：Gate 4 若采用 SwiftData/共享 Schema 必须先 CR，含迁移说明与删除协调影响） | 按需跟进 |
+| 另见 | OD-04（Liquid Glass API 待真机证据，影响你的 DesignSystem/MotionScenes）；OD-15（SwiftData 适配器缓行：Gate 4 若采用 SwiftData/共享 Schema 必须先 CR，含迁移说明与删除协调影响）；OD-16（A4 SwiftUI 视图层待 macOS 补完，若你在 B3/B4 顺手补绑请知会 A）；OD-17（PlanRefreshOutcome 同名债务，A 将发 CR；你装配时以 LifecycleCore 实际入口为准） | 按需跟进 |
 
 ---
 
