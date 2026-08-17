@@ -43,7 +43,7 @@
 
 | 模型 | 角色 | 关键约束 |
 |---|---|---|
-| `Commitment` | 规范化候选（A1 输出 / A2 输入） | 取消 / declined / 全天事件不进入正式候选（`isEligibleForPlanning`）；title/location 永不进 Analytics/日志 |
+| `Commitment` | 规范化候选（A1 输出 / A2 输入） | 取消 / declined / 全天事件不进入正式候选（`isEligibleForPlanning`）；A2 最终资格用 `isQualifiedForPlanning`（ADR-0007 §2，仅 accepted）；title/location 永不进 Analytics/日志 |
 | `MorningTemplate` | 早晨模板 | 可失败构造强制格式一致：inPerson 必须有 travel+arrivalBuffer；online 必须有 loginBuffer |
 | `MorningPlan` | 明早计划（可解释、可重放） | 携带 `PlanBreakdown` 依据；一个早晨只有一个主要计划 |
 | `AlarmPlan` | 已确认交接对象（A → B） | 含 `RingMode`、单次 `ImportantDayProtectionPolicy`、`AlarmSoundPreset`、`WakeCheckPolicy`、`confirmedAt` |

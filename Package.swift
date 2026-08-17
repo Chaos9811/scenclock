@@ -136,5 +136,11 @@ let package = Package(
             dependencies: ["CalendarCore", "CoreDomain", "TestSupport"],
             path: "Tests/CalendarCoreTests"
         ),
+        // A2：PlanningCore 时间推导与选择/变更策略测试（纯 Swift，双端可跑）。
+        .testTarget(
+            name: "PlanningCoreTests",
+            dependencies: ["PlanningCore", "CoreDomain", "TestSupport"],
+            path: "Tests/PlanningCoreTests"
+        ),
     ]
 )

@@ -70,12 +70,5 @@ public enum CommitmentNormalization {
     }
 }
 
-extension Commitment {
-    /// A2 唯一承诺选择的最终资格（A1 输出保证）：
-    /// 未取消、接受状态为 `.accepted`（tentative / unknown / declined 均不合格）、非全天。
-    /// 注：A0 冻结的 `isEligibleForPlanning` 为最小前置判断，本属性是 A1 收紧后的完整规则；
-    /// A2 与 UI 一律使用本属性（决策见 Docs/ADR/ADR-0007）。
-    public var isQualifiedForPlanning: Bool {
-        !isCancelled && acceptance == .accepted && !isAllDay
-    }
-}
+// 注：A2 资格规则 `isQualifiedForPlanning` 已随 A1 冻结于 CoreDomain/Commitment.swift（ADR-0007 §2）：
+// 未取消、acceptance == .accepted、非全天；A2 与 UI 一律使用它。

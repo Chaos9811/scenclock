@@ -83,4 +83,11 @@ public struct Commitment: Identifiable, Hashable, Sendable, Codable {
     public var isEligibleForPlanning: Bool {
         !isCancelled && acceptance != .declined && !isAllDay
     }
+
+    /// A2 唯一承诺选择的最终资格（A1 交付，ADR-0007 §2）：
+    /// 未取消、接受状态为 `.accepted`（tentative / unknown / declined 均不合格）、非全天。
+    /// A2 与 UI 一律使用本属性；`isEligibleForPlanning` 保留为最小前置判断。
+    public var isQualifiedForPlanning: Bool {
+        !isCancelled && acceptance == .accepted && !isAllDay
+    }
 }
