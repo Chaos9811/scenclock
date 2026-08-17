@@ -4,5 +4,5 @@
 
 public enum WeatherCoreModuleInfo {
     public static let owner = "开发者 A"
-    public static let status = "skeleton-A0"
+    public static let status = "A3-delivered: 建议引擎/场景描述符/缓存/归因契约（领域路径）；WeatherKit 适配器待真机（OD-14）"
 }

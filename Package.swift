@@ -142,5 +142,11 @@ let package = Package(
             dependencies: ["PlanningCore", "CoreDomain", "TestSupport"],
             path: "Tests/PlanningCoreTests"
         ),
+        // A3：WeatherCore 建议引擎/场景/缓存测试（纯 Swift，双端可跑）。
+        .testTarget(
+            name: "WeatherCoreTests",
+            dependencies: ["WeatherCore", "CoreDomain", "TestSupport"],
+            path: "Tests/WeatherCoreTests"
+        ),
     ]
 )
