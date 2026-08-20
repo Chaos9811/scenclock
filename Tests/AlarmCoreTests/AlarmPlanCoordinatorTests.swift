@@ -1,0 +1,275 @@
+import AlarmCore
+import CoreDomain
+import TestSupport
+import XCTest
+
+private enum InjectedFailure: Error { case expected }
+
+private actor FakeAlarmSystemScheduler: AlarmSystemScheduling {
+    var authorization: AlarmSystemAuthorizationState = .authorized
+    var requestResult: AlarmSystemAuthorizationState = .authorized
+    var shouldFailSchedule = false
+    var shouldFailCancel = false
+    var soundFallback = false
+    var scheduled: Set<MainAlarmID> = []
+    private(set) var scheduleCallCount = 0
+    private(set) var requestCallCount = 0
+    private(set) var cancelledIDs: [MainAlarmID] = []
+
+    func authorizationState() async -> AlarmSystemAuthorizationState { authorization }
+
+    func requestAuthorization() async throws -> AlarmSystemAuthorizationState {
+        requestCallCount += 1
+        authorization = requestResult
+        return requestResult
+    }
+
+    func scheduleMainAlarm(for plan: AlarmPlan) async throws -> SystemScheduledAlarm {
+        scheduleCallCount += 1
+        if shouldFailSchedule { throw InjectedFailure.expected }
+        let id = MainAlarmID(rawValue: "main-\(plan.id.rawValue)-\(scheduleCallCount)")!
+        scheduled.insert(id)
+        return SystemScheduledAlarm(
+            mainAlarmID: id,
+            didFallBackToSystemDefaultSound: soundFallback && plan.soundPreset != .systemDefault
+        )
+    }
+
+    func cancelMainAlarm(id: MainAlarmID) async throws {
+        if shouldFailCancel { throw InjectedFailure.expected }
+        scheduled.remove(id)
+        cancelledIDs.append(id)
+    }
+
+    func scheduledMainAlarmIDs() async throws -> Set<MainAlarmID> { scheduled }
+
+    func setAuthorization(_ value: AlarmSystemAuthorizationState) { authorization = value }
+    func setRequestResult(_ value: AlarmSystemAuthorizationState) { requestResult = value }
+    func setScheduleFailure(_ value: Bool) { shouldFailSchedule = value }
+    func setCancelFailure(_ value: Bool) { shouldFailCancel = value }
+    func setSoundFallback(_ value: Bool) { soundFallback = value }
+    func removeSystemAlarm(_ id: MainAlarmID) { scheduled.remove(id) }
+    func addSystemAlarm(_ id: MainAlarmID) { scheduled.insert(id) }
+}
+
+private actor FailingAlarmRuntimeStore: AlarmRuntimeStoring {
+    var shouldFailStore = false
+    private var plans: [AlarmPlanID: AlarmPlan] = [:]
+    private var receipts: [AlarmPlanID: AlarmScheduleReceipt] = [:]
+
+    func store(_ plan: AlarmPlan, receipt: AlarmScheduleReceipt) async throws {
+        if shouldFailStore { throw InjectedFailure.expected }
+        plans[plan.id] = plan
+        receipts[plan.id] = receipt
+    }
+
+    func loadPlan(alarmPlanID: AlarmPlanID) async throws -> AlarmPlan? { plans[alarmPlanID] }
+    func loadReceipt(alarmPlanID: AlarmPlanID) async throws -> AlarmScheduleReceipt? { receipts[alarmPlanID] }
+    func loadScheduledPlans() async throws -> [AlarmPlan] { Array(plans.values) }
+    func loadAllReceipts() async throws -> [AlarmScheduleReceipt] { Array(receipts.values) }
+    func removePlan(alarmPlanID: AlarmPlanID) async throws {
+        plans.removeValue(forKey: alarmPlanID)
+        receipts.removeValue(forKey: alarmPlanID)
+    }
+    func deleteAllAlarmRecords() async throws -> Int {
+        let count = plans.count
+        plans.removeAll()
+        receipts.removeAll()
+        return count
+    }
+    func setFailStore(_ value: Bool) { shouldFailStore = value }
+}
+
+final class AlarmPlanCoordinatorTests: XCTestCase {
+    private let now = DomainFixtures.date(year: 2026, month: 8, day: 17, hour: 21, minute: 30)
+
+    private func makeSubject(
+        scheduler: FakeAlarmSystemScheduler = FakeAlarmSystemScheduler(),
+        store: FailingAlarmRuntimeStore = FailingAlarmRuntimeStore(),
+        recovery: InMemoryAlarmRuntimeStore = InMemoryAlarmRuntimeStore()
+    ) -> AlarmPlanCoordinator {
+        AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: store,
+            recoveryStore: recovery,
+            clock: FixedClock(now)
+        )
+    }
+
+    func testSuccessIsDurableAndSameCommandIsIdempotent() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let subject = makeSubject(scheduler: scheduler)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "b1-success")!
+
+        let first = try await subject.confirmAndSchedule(plan, commandID: command)
+        let second = try await subject.confirmAndSchedule(plan, commandID: command)
+
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.scheduledAt, now)
+        XCTAssertEqual(first.state, .scheduled)
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
+    }
+
+    func testScheduledPlanRejectsNewCommand() async throws {
+        let subject = makeSubject()
+        let plan = DomainFixtures.makeAlarmPlan()
+        _ = try await subject.confirmAndSchedule(plan, commandID: CommandID(rawValue: "first")!)
+
+        do {
+            _ = try await subject.confirmAndSchedule(plan, commandID: CommandID(rawValue: "second")!)
+            XCTFail("must reject duplicate confirmation")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmPlanAlreadyScheduled(plan.id))
+        }
+    }
+
+    func testPermissionIsRequestedOnlyByFormalConfirmation() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setAuthorization(.notDetermined)
+        await scheduler.setRequestResult(.authorized)
+        let subject = makeSubject(scheduler: scheduler)
+
+        let requestCountBefore = await scheduler.requestCallCount
+        XCTAssertEqual(requestCountBefore, 0)
+        _ = try await subject.confirmAndSchedule(
+            DomainFixtures.makeAlarmPlan(),
+            commandID: CommandID(rawValue: "permission")!
+        )
+        let requestCountAfter = await scheduler.requestCallCount
+        XCTAssertEqual(requestCountAfter, 1)
+    }
+
+    func testPermissionDeniedAndUnsupportedNeverReturnReceipt() async {
+        for (status, expected) in [
+            (AlarmSystemAuthorizationState.denied, AppError.alarmPermissionDenied),
+            (.unsupported, .alarmUnsupportedSystem),
+        ] {
+            let scheduler = FakeAlarmSystemScheduler()
+            await scheduler.setAuthorization(status)
+            let subject = makeSubject(scheduler: scheduler)
+            do {
+                _ = try await subject.confirmAndSchedule(
+                    DomainFixtures.makeAlarmPlan(),
+                    commandID: CommandID(rawValue: "failure-\(status.rawValue)")!
+                )
+                XCTFail("must throw")
+            } catch let error as AppError {
+                XCTAssertEqual(error, expected)
+            } catch {
+                XCTFail("must map to AppError")
+            }
+        }
+    }
+
+    func testPersistenceFailureCompensatesAndAllowsSameCommandRetry() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        await store.setFailStore(true)
+        let recovery = InMemoryAlarmRuntimeStore()
+        let subject = makeSubject(scheduler: scheduler, store: store, recovery: recovery)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "compensate")!
+
+        do {
+            _ = try await subject.confirmAndSchedule(plan, commandID: command)
+            XCTFail("must not return false success")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmPersistenceFailed)
+        }
+        let cancelledCount = await scheduler.cancelledIDs.count
+        let systemIsEmpty = await scheduler.scheduled.isEmpty
+        XCTAssertEqual(cancelledCount, 1)
+        XCTAssertTrue(systemIsEmpty)
+
+        await store.setFailStore(false)
+        let receipt = try await subject.confirmAndSchedule(plan, commandID: command)
+        XCTAssertEqual(receipt.state, .scheduled)
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 2)
+    }
+
+    func testFailedCompensationCreatesOrphanAndBlocksBlindRetry() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setCancelFailure(true)
+        let store = FailingAlarmRuntimeStore()
+        await store.setFailStore(true)
+        let recovery = InMemoryAlarmRuntimeStore()
+        let subject = makeSubject(scheduler: scheduler, store: store, recovery: recovery)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "orphan")!
+
+        for _ in 0..<2 {
+            do {
+                _ = try await subject.confirmAndSchedule(plan, commandID: command)
+                XCTFail("must block")
+            } catch let error as AppError {
+                XCTAssertEqual(error, .alarmOrphanNeedsAttention)
+            }
+        }
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
+        let recoveryRecords = try await recovery.loadRecoveryRecords()
+        XCTAssertEqual(recoveryRecords.first?.state, .orphanNeedsAttention)
+    }
+
+    func testReconcileReportsAllFourLocalSystemCombinations() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        let subject = makeSubject(scheduler: scheduler, store: store)
+        let emptyReport = try await subject.reconcile()
+        XCTAssertTrue(emptyReport.isConsistent)
+
+        let plan = DomainFixtures.makeAlarmPlan()
+        let receipt = try await subject.confirmAndSchedule(
+            plan,
+            commandID: CommandID(rawValue: "reconcile")!
+        )
+        let consistentReport = try await subject.reconcile()
+        XCTAssertTrue(consistentReport.isConsistent)
+
+        await scheduler.removeSystemAlarm(receipt.mainAlarmID)
+        let localOnly = try await subject.reconcile()
+        XCTAssertEqual(localOnly.localAlarmIDsMissingFromSystem, Set([receipt.mainAlarmID]))
+
+        let unknown = MainAlarmID(rawValue: "unknown-system")!
+        await scheduler.addSystemAlarm(unknown)
+        let bothMismatch = try await subject.reconcile()
+        XCTAssertEqual(bothMismatch.systemAlarmIDsMissingLocally, Set([unknown]))
+    }
+
+    func testSoundFallbackAndProtectionAreReportedTruthfully() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setSoundFallback(true)
+        let subject = makeSubject(scheduler: scheduler)
+        let plan = DomainFixtures.makeAlarmPlan(soundPreset: .importantDay, wakeCheckPolicy: .singleCheck)
+        let receipt = try await subject.confirmAndSchedule(
+            plan,
+            commandID: CommandID(rawValue: "fallback")!
+        )
+
+        XCTAssertTrue(receipt.didFallBackToSystemDefaultSound)
+        XCTAssertEqual(receipt.wakeCheck, .behindFeatureFlagDisabled)
+        XCTAssertEqual(receipt.protectionRemoteCompanion, .notImplementedInMVP)
+    }
+
+    func testUserCancellationQueriesSystemBeforeRemovingLocalReference() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        let subject = makeSubject(scheduler: scheduler, store: store)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let scheduled = try await subject.confirmAndSchedule(
+            plan,
+            commandID: CommandID(rawValue: "cancel-plan")!
+        )
+
+        let cancellation = try await subject.cancelScheduledPlan(alarmPlanID: plan.id)
+        let remainingSystemIDs = await scheduler.scheduled
+        let remainingReceipt = try await store.loadReceipt(alarmPlanID: plan.id)
+        XCTAssertEqual(cancellation.mainAlarmID, scheduled.mainAlarmID)
+        XCTAssertEqual(cancellation.cancelledAt, now)
+        XCTAssertTrue(remainingSystemIDs.isEmpty)
+        XCTAssertNil(remainingReceipt)
+    }
+}

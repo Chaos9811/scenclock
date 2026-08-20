@@ -1,8 +1,8 @@
 # MotionScenes
 
 - Owner: 开发者 B
-- Status: A0 skeleton (placeholder only, no production logic)
-- Follow-up task: B2 天气动态场景
+- Status: B2 accessible render planning complete
+- Public API: `WeatherScenePlanner`、`WeatherSceneRenderPlan`、`WeatherSceneEnvironment`
 
 只消费 WeatherSceneDescriptor，不导入 WeatherKit；Reduce Motion 完全静止；时间区域保持无粒子安全区。
 

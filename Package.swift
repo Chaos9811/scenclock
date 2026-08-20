@@ -96,12 +96,12 @@ let package = Package(
         ),
         .target(
             name: "WakeFeature",
-            dependencies: ["CoreDomain", "MotionScenes"],
+            dependencies: ["CoreDomain", "AlarmCore", "WakeSessionCore", "MotionScenes", "DesignSystem", "AnalyticsCore"],
             path: "Packages/WakeFeature/Sources"
         ),
         .target(
             name: "SettingsFeature",
-            dependencies: ["CoreDomain"],
+            dependencies: ["CoreDomain", "LifecycleCore", "AudioCore", "AnalyticsCore"],
             path: "Packages/SettingsFeature/Sources"
         ),
 
@@ -136,7 +136,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ContractTests",
-            dependencies: ["CoreDomain", "TestSupport"],
+            dependencies: ["CoreDomain", "AlarmCore", "TestSupport"],
             path: "Tests/ContractTests"
         ),
         // A1：CalendarCore 领域路径测试（纯 Swift，双端可跑）。
@@ -178,6 +178,46 @@ let package = Package(
             name: "ConfirmationFeatureTests",
             dependencies: ["ConfirmationFeature", "CoreDomain", "PlanningCore", "TestSupport"],
             path: "Tests/ConfirmationFeatureTests"
+        ),
+        .testTarget(
+            name: "AlarmCoreTests",
+            dependencies: ["AlarmCore", "CoreDomain", "TestSupport"],
+            path: "Tests/AlarmCoreTests"
+        ),
+        .testTarget(
+            name: "WakeSessionCoreTests",
+            dependencies: ["WakeSessionCore", "CoreDomain", "TestSupport"],
+            path: "Tests/WakeSessionCoreTests"
+        ),
+        .testTarget(
+            name: "AudioCoreTests",
+            dependencies: ["AudioCore", "CoreDomain"],
+            path: "Tests/AudioCoreTests"
+        ),
+        .testTarget(
+            name: "MotionScenesTests",
+            dependencies: ["MotionScenes", "CoreDomain"],
+            path: "Tests/MotionScenesTests"
+        ),
+        .testTarget(
+            name: "DesignSystemTests",
+            dependencies: ["DesignSystem"],
+            path: "Tests/DesignSystemTests"
+        ),
+        .testTarget(
+            name: "AnalyticsCoreTests",
+            dependencies: ["AnalyticsCore", "CoreDomain"],
+            path: "Tests/AnalyticsCoreTests"
+        ),
+        .testTarget(
+            name: "WakeFeatureTests",
+            dependencies: ["WakeFeature", "WakeSessionCore", "AlarmCore", "AnalyticsCore", "CoreDomain", "TestSupport"],
+            path: "Tests/WakeFeatureTests"
+        ),
+        .testTarget(
+            name: "SettingsFeatureTests",
+            dependencies: ["SettingsFeature", "AnalyticsCore", "AudioCore", "CoreDomain"],
+            path: "Tests/SettingsFeatureTests"
         ),
     ]
 )

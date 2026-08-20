@@ -1,8 +1,8 @@
 # AnalyticsCore
 
 - Owner: 开发者 B
-- Status: A0 skeleton (placeholder only, no production logic)
-- Follow-up task: B6 隐私安全分析与统一数据删除
+- Status: B6 privacy-safe local core complete；无远程后端
+- Public API: `ConsentGatedAnalyticsRecorder`、`ProductMetricCatalog`、`AppDataDeletionCoordinator`
 
 只接受冻结类型安全事件；拒绝敏感字段；失败静默 NoOp 绝不阻塞闹钟链路；删除部分失败不得显示全部成功。
 

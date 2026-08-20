@@ -4,5 +4,5 @@
 
 public enum SettingsFeatureModuleInfo {
     public static let owner = "开发者 B"
-    public static let status = "skeleton-A0"
+    public static let status = "B3-state-driven"
 }

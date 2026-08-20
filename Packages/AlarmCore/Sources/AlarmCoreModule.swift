@@ -4,5 +4,5 @@
 
 public enum AlarmCoreModuleInfo {
     public static let owner = "开发者 B"
-    public static let status = "skeleton-A0"
+    public static let status = "B1-safe-core"
 }

@@ -1,8 +1,8 @@
 # AudioCore
 
 - Owner: 开发者 B
-- Status: A0 skeleton (placeholder only, no production logic)
-- Follow-up task: B2 声音预设与安全回退
+- Status: B2 resource catalog/fallback complete；正式素材与 AlarmKit 格式待验证
+- Public API: `AlarmSoundCatalog`、`AudioPreviewCoordinator`、`SoundPreferenceStoring`
 
 六个类型安全预设；自定义声音失败回退 systemDefault 且不得导致排程失败；预览声音不得创建真实闹钟。
 

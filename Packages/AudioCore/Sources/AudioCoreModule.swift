@@ -4,5 +4,5 @@
 
 public enum AudioCoreModuleInfo {
     public static let owner = "开发者 B"
-    public static let status = "skeleton-A0"
+    public static let status = "B2-safe-fallback"
 }
