@@ -6,7 +6,7 @@
 - 涉及关口（Gate 1–6）：Gate 1（CoreDomain 冻结契约）、B3 App 装配（OD-01 前置）
 - 触发：B5 审查（Docs/Coordination/B5-A-REVIEW.md）正式请求 A 发起本 CR；
   A5 审查（Docs/Coordination/A5-B-REVIEW.md P1-1）确认其为 App 装配前置项。
-- 状态：**Proposed（待 B Approve；批准前不改任何代码）**
+- 状态：**Approved（B 于 2026-08-21 签署；A 可按本 CR 实施）**
 
 ## 1. 变更动机
 
@@ -70,9 +70,9 @@
 
 ## 7. 决议
 
-- [ ] 双方 Approve（等待 B）
-- [ ] 转入 Draft ADR / OPEN_DECISIONS（批准后 OD-17 按实施结果关闭）
-- 结论记录：（待填）
+- [x] 双方 Approve（B：`currylyu975-ui`，2026-08-21）
+- [ ] 转入 Draft ADR / OPEN_DECISIONS（不需要；按批准范围实施，OD-17 待实施结果关闭）
+- 结论记录：B Approve。确认本 CR 对 B 侧零代码影响；同意 A 按 §2 / §3 实施。实施提交须附 `swift build`、`swift test` 与 CI 结果。
 
 ### 备选方案（已拒绝，留档）
 
