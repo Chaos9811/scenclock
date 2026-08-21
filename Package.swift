@@ -8,12 +8,15 @@
 // - 本文件属于公共依赖配置：后续修改需遵守 AGENTS.md 的跨所有权协调规则。
 //
 // 平台声明（iOS 26+）由 macOS 侧的 App target / workspace 固定；
-// 此处不写入 platforms，避免引用当前 SwiftPM 可能不存在的平台版本枚举。
+// 此处不写入 iOS 平台枚举，避免引用当前 SwiftPM 可能不存在的平台版本枚举。
+// 2026-08-21 公共配置变更：macOS 部署目标补为 13（AsyncStream/Concurrency 最低要求；
+// 此前缺省 10.10 导致 macOS CI 构建失败；Windows/Linux 无部署目标概念不受影响）。
 
 import PackageDescription
 
 let package = Package(
     name: "SituationAlarm",
+    platforms: [.macOS(.v13)],
     products: [
         .library(name: "CoreDomain", targets: ["CoreDomain"]),
         .library(name: "PlanningCore", targets: ["PlanningCore"]),
