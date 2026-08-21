@@ -22,10 +22,11 @@
    ```bash
    swift test   # macOS + Xcode/Swift 工具链
    ```
-   预期基线：**249 用例：244 passed / 0 failures / 5 skipped**（5 个 skipped 是抽象合同基类
-   `AlarmPlanCommandingContractTests` 自身；契约用例已由子类对真实实现执行，见 Docs/Coordination/A5-B-REVIEW.md）。
+   预期基线：**macOS CI（GitHub Actions，Xcode 16.4）254 用例：249 passed / 0 failures / 5 skipped**；
+   Windows 基线 249 用例全绿（A5-B-REVIEW）。5 个 skipped 是抽象合同基类
+   `AlarmPlanCommandingContractTests` 自身；契约用例已由子类对真实实现执行。
    结果与基线不符时，先登记 OPEN_DECISIONS.md 或发起 CR，不要直接改 A 属目录。
-3. 将复跑结果回报并更新 OD-11 状态（当前仍未完全解除，见 OPEN_DECISIONS.md），然后按第 4 节顺序开工，第一步是 **Prompt B0**（AlarmKit 能力 Spike）。
+3. 将复跑结果回报（OD-11 已解除：macOS 正式 swift test 由 GitHub Actions swift-test-macos 全绿，本地复跑为可选补充），然后按第 4 节顺序开工，第一步是 **Prompt B0**（AlarmKit 能力 Spike）。
 
 ---
 

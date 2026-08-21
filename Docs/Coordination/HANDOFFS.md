@@ -23,8 +23,8 @@
 - 状态：**已交付并验证（2026-08-17）**：Windows 侧 swift build/test 全绿（41 用例 0 failures，见 OD-10）。
   消费确认进展（2026-08-21）：B 已消费 Gate 1（拉取、production 构建、类型检查、15 项手动运行时验证，
   见 Docs/TestMatrix.md）；本机 macOS 正式 swift test 受 CLT 限制未执行（OD-11 仍开放），
-  A 已对 B 分支在 Windows 全量复跑 249 用例全绿（A5-B-REVIEW），并增设 GitHub Actions
-  swift-test-macos workflow 作为 macOS 侧正式证据路径（OD-11 解除条件已更新）。
+  A 已对 B 分支在 Windows 全量复跑 249 用例全绿（A5-B-REVIEW）；GitHub Actions
+  swift-test-macos workflow（Xcode 16.4）在 main 全绿（254 用例 0 failures），**OD-11 已解除（2026-08-21）**。
 
 ## Gate 2 — Plan-to-Alarm（计划 → 闹钟）
 
