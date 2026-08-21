@@ -1,0 +1,36 @@
+# macOS 正式 swift test（OD-11 解除路径 / Gate 1 消费验证）
+#
+# 背景：B 本机仅有 CommandLineTools（无 XCTest 模块、SDK mismatch），正式 swift test
+# 无法在 B 机器执行（Docs/TestMatrix.md）。GitHub Actions 的 macOS runner 自带完整
+# Xcode 与 XCTest，可在真实 Apple 工具链上执行全量测试，作为双端验证的 macOS 侧证据。
+#
+# 公共基础设施变更：已在 commit 信息与 OPEN_DECISIONS.md（OD-11）记录。
+# 本 workflow 只执行 swift test，不修改任何仓库内容。
+
+name: swift-test-macos
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  swift-test:
+    name: swift test (macOS / full Xcode)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain evidence（版本证据写入日志，对应 TestMatrix 记录要求）
+        run: |
+          xcode-select -p
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test

@@ -20,8 +20,11 @@
   - B 可在不修改 CoreDomain/Contracts 的前提下开始 B0/B1；
   - `FakeAlarmPlanCommanding` 满足 AlarmPlanCommanding 全部 8 条合同（合同测试基准）；
   - 已知限制如实登记（无工具链：测试仅编写未执行，见 OD-10）。
-- 状态：**已交付并验证（2026-08-17）**：Windows 侧 swift build/test 全绿（41 用例 0 failures，见 OD-10）；
-  B（macOS）首次拉取后复跑 `swift test` 确认即完成消费确认（OD-11）。
+- 状态：**已交付并验证（2026-08-17）**：Windows 侧 swift build/test 全绿（41 用例 0 failures，见 OD-10）。
+  消费确认进展（2026-08-21）：B 已消费 Gate 1（拉取、production 构建、类型检查、15 项手动运行时验证，
+  见 Docs/TestMatrix.md）；本机 macOS 正式 swift test 受 CLT 限制未执行（OD-11 仍开放），
+  A 已对 B 分支在 Windows 全量复跑 249 用例全绿（A5-B-REVIEW），并增设 GitHub Actions
+  swift-test-macos workflow 作为 macOS 侧正式证据路径（OD-11 解除条件已更新）。
 
 ## Gate 2 — Plan-to-Alarm（计划 → 闹钟）
 
@@ -36,7 +39,10 @@
   `AlarmScheduleReceipt`（state == .scheduled）与恢复路径。
 - 出口验收：合同测试（Tests/ContractTests）对 Fake 与真实实现**同时通过**；
   排程失败不产生半成品 Receipt；已排程计划拒绝新 commandID。
-- 状态：未开始（依赖 Gate 1 消费确认）。
+- 状态：**B 侧已交付并通过 A5 审查（2026-08-21，见 Docs/Coordination/A5-B-REVIEW.md）**：
+  `AlarmPlanCoordinator`（纯 Swift 事务/幂等/补偿/orphan/reconcile）经合同测试子类对真实实现执行通过；
+  AlarmKit 真实适配器未验证（B0 受工具链阻塞，OD-02），系统边界由 `UnsupportedAlarmSystemScheduler`
+  安全占位；待真机证据后补真实适配器（Gate 5 范畴）。
 
 ## Gate 3 — Mock Golden Path（端到端假实现走通）
 
