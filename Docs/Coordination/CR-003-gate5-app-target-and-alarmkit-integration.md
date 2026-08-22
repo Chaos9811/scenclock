@@ -100,7 +100,7 @@ Simulator runtime，CoreSimulator/CoreDevice XPC 也不可访问；真实 Adapte
 - [x] 开发者 B 提案并批准上述最小边界（2026-08-22）
 - [x] 开发者 A Approve（review `5000111385`；仅批准本 CR 最小公共边界）
 - [x] 完整 Xcode/iPhoneOS SDK 声明证据齐全（Xcode 26.6 / iPhoneOS 26.5）
-- [ ] 独立公共集成 PR 已创建
+- [x] 独立公共集成 Draft PR 已创建：[#4](https://github.com/Chaos9811/scenclock/pull/4)
 
 实现分支：`feature/B-gate5-app-alarmkit-integration-001`，基于 PR #3 合并后的 main
 `10215c2fb21f1af137b6fd9deed7a314c341e14e`。
