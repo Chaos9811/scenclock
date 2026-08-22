@@ -33,11 +33,12 @@ AlarmPlan 取消/更新命令，只产出差异结果与命令对象。
 
 ## 验证
 
-`swift test`（Windows Swift 6.3.3）：LifecycleCoreTests 36 用例全部真实执行通过——
+`swift test`（Windows Swift 6.3.3）：LifecycleCoreTests 45 用例全部真实执行通过——
 黄金路径与落缓存 / 歧义确认 / 无权限手动闭环 / 读取失败 stale 保留 / 选择过滤 / 窗口边界 /
 变更策略四分支（不变/受控提前命令/超界与延后需确认/取消仅提示）/ 换承诺 / 确认预热缓存 /
 晚到丢弃（代际守卫）/ 天气缓存与网络纪律 / 变化流订阅 / 来源消失清理 / Store CRUD 与重启恢复 /
-删除全成功与部分失败上报 / View 契约（提供方无关文案、归因不进 Analytics）。
+五域 JSON 重启恢复 / 损坏数据失败 / 删除全成功、部分失败与安全重试 /
+删除后重启无残留 / View 契约（提供方无关文案、归因不进 Analytics）。
 
 ## 边界与依赖方向（AGENTS.md §6）
 

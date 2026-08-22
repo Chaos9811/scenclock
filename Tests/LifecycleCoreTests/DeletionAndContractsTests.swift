@@ -73,6 +73,13 @@ final class DeletionAndContractsTests: XCTestCase {
         ))
     }
 
+    private func makeTempDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lifecycle-deletion-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     // MARK: - 删除
 
     func test_deleteAllOwnedData_fullSuccess_aggregatesCounts() async throws {
@@ -139,6 +146,71 @@ final class DeletionAndContractsTests: XCTestCase {
         let report = DeletionReport(results: [result])
         XCTAssertTrue(report.needsAttention)
         XCTAssertEqual(report.failedParticipantIDs, ["dev-a-plan-settings"])
+    }
+
+    func test_partialFailureCanBeRetriedAndClearsRemainingOwnedData() async throws {
+        let backing = InMemorySettingsBacking()
+        let built = makeParticipantAndStores(backing: backing)
+        try await seedAllData(
+            templates: built.templates,
+            selections: built.selections,
+            weatherLocations: built.weatherLocations,
+            manualDays: built.manualDays,
+            planCache: built.planCache
+        )
+
+        backing.setFailingKeys(["a6.planCache"])
+        let first = await built.participant.deleteAllOwnedData()
+        XCTAssertEqual(first.status, .failed)
+        XCTAssertEqual(first.deletedRecordCount, 6)
+
+        backing.setFailingKeys([])
+        let retried = await built.participant.deleteAllOwnedData()
+        XCTAssertEqual(retried.status, .succeeded)
+        XCTAssertEqual(retried.deletedRecordCount, 1)
+        XCTAssertEqual(backing.storedKeyCount, 0, "安全重试后 A 侧持久化不得留残余键")
+    }
+
+    func test_jsonBackedDeletionLeavesNoAOwnedDataAfterRestart() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backing = JSONFileSettingsBacking(directoryURL: directory)
+        let templates = MorningTemplateStore(backing: backing)
+        let selections = CalendarSelectionStore(backing: backing)
+        let weatherLocations = WeatherLocationStore(backing: backing)
+        let manualDays = ManualImportantDayStore(backing: backing)
+        let planCache = PlanCacheStore(backing: backing)
+        let participant = ADataDeletionParticipant(
+            templates: templates,
+            selections: selections,
+            weatherLocations: weatherLocations,
+            manualDays: manualDays,
+            planCache: planCache
+        )
+        try await seedAllData(
+            templates: templates,
+            selections: selections,
+            weatherLocations: weatherLocations,
+            manualDays: manualDays,
+            planCache: planCache
+        )
+
+        let result = await participant.deleteAllOwnedData()
+        XCTAssertEqual(result.status, .succeeded)
+        XCTAssertEqual(result.deletedRecordCount, 7)
+
+        // 模拟删除后的 App 重启：重新创建 backing/Store，五域仍必须为空。
+        let reopened = JSONFileSettingsBacking(directoryURL: directory)
+        let templatesAfterRestart = try await MorningTemplateStore(backing: reopened).loadAll()
+        let selectionsAfterRestart = try await CalendarSelectionStore(backing: reopened).loadSelections()
+        let weatherAfterRestart = try await WeatherLocationStore(backing: reopened).loadPreference()
+        let manualDaysAfterRestart = try await ManualImportantDayStore(backing: reopened).loadAll()
+        let planAfterRestart = try await PlanCacheStore(backing: reopened).load()
+        XCTAssertEqual(templatesAfterRestart, [])
+        XCTAssertEqual(selectionsAfterRestart, [])
+        XCTAssertNil(weatherAfterRestart)
+        XCTAssertEqual(manualDaysAfterRestart, [])
+        XCTAssertNil(planAfterRestart)
     }
 
     // MARK: - 给 B 的 View 契约
