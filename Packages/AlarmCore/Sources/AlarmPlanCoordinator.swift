@@ -64,14 +64,9 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
         _ plan: AlarmPlan,
         commandID: CommandID
     ) async throws -> AlarmScheduleReceipt {
+        let existingReceipt: AlarmScheduleReceipt?
         do {
-            if let existing = try await store.loadReceipt(alarmPlanID: plan.id) {
-                guard existing.commandID == commandID else {
-                    throw AppError.alarmPlanAlreadyScheduled(plan.id)
-                }
-                return existing
-            }
-
+            existingReceipt = try await store.loadReceipt(alarmPlanID: plan.id)
             let persistedRecovery = try await recoveryStore.loadRecoveryRecords()
             if persistedRecovery.contains(where: {
                 $0.alarmPlanID == plan.id && $0.state == .orphanNeedsAttention
@@ -85,6 +80,23 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
         }
 
         try await ensureAuthorization()
+
+        // 正式确认获得授权后，先核对系统与本地事实。这样 App 重启、权限恢复或
+        // 同 commandID 重试都不会仅凭旧 Receipt 返回成功或盲目重复排程。
+        let reconciliation = try await reconcile()
+        guard reconciliation.isConsistent else {
+            if !reconciliation.unresolvedRecoveryRecords.isEmpty {
+                throw AppError.alarmOrphanNeedsAttention
+            }
+            throw AppError.alarmSystemMismatch
+        }
+
+        if let existingReceipt {
+            guard existingReceipt.commandID == commandID else {
+                throw AppError.alarmPlanAlreadyScheduled(plan.id)
+            }
+            return existingReceipt
+        }
 
         let systemAlarm: SystemScheduledAlarm
         do {
@@ -197,13 +209,13 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
                 if systemIDs.contains(record.mainAlarmID) {
                     unresolved.append(record)
                 } else {
-                    try? await recoveryStore.removeRecoveryRecord(commandID: record.commandID)
+                    try await removeResolvedRecoveryRecord(commandID: record.commandID)
                 }
             case .orphanNeedsAttention:
                 if systemIDs.contains(record.mainAlarmID) {
                     unresolved.append(record)
                 } else {
-                    try? await recoveryStore.removeRecoveryRecord(commandID: record.commandID)
+                    try await removeResolvedRecoveryRecord(commandID: record.commandID)
                     volatileOrphans.removeValue(forKey: record.commandID)
                 }
             }
@@ -224,6 +236,18 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
             systemAlarmIDsMissingLocally: systemIDs.subtracting(localIDs).subtracting(knownRecoveryIDs),
             unresolvedRecoveryRecords: unresolved.sorted { $0.createdAt < $1.createdAt }
         )
+    }
+
+    private func removeResolvedRecoveryRecord(commandID: CommandID) async throws {
+        do {
+            try await recoveryStore.removeRecoveryRecord(commandID: commandID)
+        } catch let error as AppError {
+            throw error
+        } catch {
+            // 清理失败时不能把 reconcile 报成成功，否则后续确认可能绕过仍在磁盘上的
+            // 恢复记录。保留记录并要求同 commandID 在持久化恢复后重试。
+            throw AppError.alarmPersistenceFailed
+        }
     }
 
     /// 用户显式取消：系统取消并查询确认后才移除本地引用。

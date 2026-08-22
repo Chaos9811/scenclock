@@ -1,45 +1,86 @@
-# B4 Test Matrix
+# Gate 5 Test Matrix — B Alarm/Wake
 
-最后更新：2026-08-20
+最后更新：2026-08-22
+
+基线：`main` = `82df11ab7c3f59d0c17cf1376d8f0b123f5fa54b`
+
+分支：`feature/B-gate5-alarm-adapter-001`
+
+Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实际执行结果；
+静态检查、临时 stub 类型检查、Simulator 与真机证据不得互相替代。
+
+## Toolchain and SDK verification
+
+| 场景 | 状态 | 证据/备注 |
+|---|---|---|
+| 远端 main SHA | Pass | GitHub branch API = `82df11ab…`，与任务基线一致 |
+| 工作分支 | Pass | 从该 SHA 创建 `feature/B-gate5-alarm-adapter-001`；未使用 A 分支 |
+| Xcode / Swift | Blocked | 仅 CommandLineTools；无 Xcode；Swift 6.3.3，macOS SDK 由 6.3.2 构建 |
+| iPhoneOS / Simulator SDK | Blocked | `xcrun --sdk iphoneos/iphonesimulator` 均无法定位 SDK |
+| AlarmKit declaration inspection | Pass（声明取证） | 读取 MacOSX26.5 iOSSupport 内 335 行 AlarmKit 6.3.2 macabi interface；该接口明确 macCatalyst unavailable |
+| entitlement / usage key | Blocked | interface 未提供可确认信息；不猜测配置 |
+| Simulator / device discovery | Blocked | 无完整 Xcode/Simulator 工具；USB 信息未发现 iPhone/iPad |
 
 ## Automated verification
 
-| 场景 | 环境 | 状态 | 证据/备注 |
-|---|---|---|---|
-| Swift parser（B 新增源码与测试） | Apple Swift 6.3.3 CLT | Passed | 每个新增 `.swift` 文件执行 `swiftc -frontend -parse` |
-| 禁止系统框架越界扫描 | `rg` | Passed | B 模块无 AlarmKit/EventKit/WeatherKit/SwiftData 直接导入；真实 AlarmKit adapter 尚未实现 |
-| 禁止不确定时间源/伪提醒扫描 | `rg` | Passed | B 模块无 `Date.now`、后台 `Timer`、`UNUserNotification` |
-| SwiftPM production build | Apple Swift 6.3.3 CLT（target macOS 14） | Passed | 全部 production targets 构建成功；SDK interface 6.3.2 mismatch 仅以 compiler diagnostic downgrade 绕过 |
-| 全部 XCTest 源码类型检查 | 临时本地 XCTest API stub（不入库） | Passed | 所有原有/新增测试编译至最终 link；系统缺失真实 XCTest 库，不能声称测试已执行 |
-| B 关键事务运行时验证 | 临时 SwiftPM executable（验证后移除） | Passed | `B_MANUAL_VERIFICATION_PASS checks=15`：幂等、补偿、orphan、reconcile、Wake、Audio、Motion、Analytics、Deletion |
-| 正式 `swift test` 执行 | 完整 Xcode 或官方 Swift Linux 容器 | Blocked | CLT 无 XCTest module；Docker Hub 多次连接失败/`unexpected EOF` |
-| App build / SwiftUI Preview | Xcode + iOS SDK | Blocked | 本机没有完整 Xcode |
-
-## Real-device verification
-
-以下项目均需要记录设备型号、iOS build、Xcode build、权限前置、步骤、预期、实际和非敏感日志。当前没有真机/完整 Xcode，全部为 **Not run**。
-
-| 场景 | 预期 | 当前状态 |
+| 场景 | 状态 | 证据/备注 |
 |---|---|---|
-| AlarmKit 首次正式确认授权 | Onboarding/试听不请求；首次确认才请求 | Not run |
-| 一次性主闹钟 | 系统排程 + 本地持久化后才显示成功 | Not run |
-| 重复 commandID | 不创建重复系统闹钟 | Not run |
-| 新 commandID 重复确认 | 拒绝并保持原闹钟 | Not run |
-| 持久化失败补偿成功 | 新建系统闹钟被安全取消，可同 commandID 重试 | Not run |
-| 补偿失败/orphan | 保留最小恢复记录，阻止盲目重试 | Not run |
-| 前台/后台/强杀/重启 | 本地记录与系统状态可 reconcile | Not run |
-| 静音/专注模式 | 记录真实 AlarmKit 行为，不做产品推测 | Not run |
-| Open App / Snooze | 每个 RingMode 只展示系统真实支持的次操作 | Not run |
-| 自定义声音缺失 | 回退系统默认且排程继续 | Not run |
-| Wake Check 第二闹钟 | flag 默认关闭；验证后才允许开启 | Not run |
-| 权限撤销后恢复 | 打开系统设置 → 返回 → reconcile → 同 commandID 重试 | Not run |
-| 本地有/系统无 | `systemMismatch/needsAttention` | Not run |
-| 系统有/本地无 | `systemMismatch/needsAttention`，不伪造成功 | Not run |
-| 删除未来闹钟 | 先确认影响；取消+核对成功后才删本地引用 | Not run |
-| Reduce Motion | 天气场景完全静止 | Not run |
-| Reduce Transparency / Increase Contrast | 使用更实背景且状态不只靠颜色 | Not run |
-| 最大辅助字号 / VoiceOver | 内容可达；主操作顺序清晰；按钮不小于 44pt | Not run |
+| SwiftPM production build | Pass | 临时 `/tmp` compiler wrapper 降级 6.3.2/6.3.3 interface diagnostic；`swift build --disable-sandbox` 成功 |
+| 正式 `swift test --filter AlarmCoreTests` | Blocked | 已进入编译，但 CLT 无 `XCTest` module；未执行用例 |
+| 修改测试源码 parse | Pass | `swiftc -frontend -parse`：AlarmCoreTests、WakeFeatureTests |
+| 修改测试源码 typecheck | Pass（未执行） | 临时 `/tmp` XCTest API stub；两个修改测试文件完整类型检查通过；stub 不入库 |
+| `git diff --check` | Pass | 无 whitespace error |
+| iOS `xcodebuild -list` | Blocked | `xcodebuild` 要求完整 Xcode，仓库当前也只有 `App/README.md` |
+| iOS Simulator build | Blocked | 无 workspace/project/scheme 与 iPhoneSimulator SDK |
+| GitHub macOS CI run #15（历史代码 head） | Pass | head `0778185184fcbcbfaf3276e9132ba06c4c647c2c`；Build 与 Test steps 均 success |
+| GitHub macOS CI run #16（A 复审 head） | Pass | head `f01c9554a9811c05818c2105b3a7a2f8ee7cb1d8`；275 executed / 0 failures / 5 skipped |
+| PR #3 合并 CI 闸门 | Required | 本次及后续修复始终以 PR Checks 中**精确最新 head** 全绿为准；不因纯文档提交继续在本矩阵写死新 run 编号 |
 
-## Release gate
+## AlarmCore / permission / persistence focus
 
-当前结论：**Blocked**。纯 Swift 安全核心可以评审和合并；AlarmKit/AppIntents/Liquid Glass/App target 不具备发布完成证据，不能描述为 release-ready。
+| 场景 | 自动化状态 | 系统/真机状态 | 说明 |
+|---|---|---|---|
+| 未正式确认不请求权限 | Pass（既有测试源码） | Blocked | 权限只从 `confirmAndSchedule` 进入；真实 AlarmKit 待真机 |
+| 首次确认请求权限 | Pass（新增/既有测试已类型检查） | Blocked | `notDetermined -> requestAuthorization` |
+| 用户拒绝，不生成 Receipt | Pass（新增测试已类型检查） | Blocked | schedule call count 保持 0 |
+| 设置返回后重读/重试 | Pass（新增测试已类型检查） | Blocked | 先 reconcile，复用同 commandID；仅 scheduled Receipt 记恢复成功 |
+| unsupported/denied 不生成成功 Receipt | Pass（既有测试源码） | Blocked | 当前生产注入 Unsupported adapter |
+| schedule 成功 + 本地持久化成功 | Pass（既有测试源码） | Blocked | 真实 AlarmKit ID 待设备 |
+| 持久化失败 + 补偿取消成功 | Pass（既有测试源码） | Blocked | 同 commandID 可重试 |
+| 持久化失败 + 补偿取消失败 | Pass（新增重启测试已类型检查） | Blocked | 持久化 orphan；重启后继续阻断盲目重试 |
+| recovery record 清理失败 | Pass（公开行为测试） | Blocked | remove 抛错映射 `alarmPersistenceFailed`；记录保留、reconcile 不报一致、排程调用保持 0；恢复后同 commandID 可重试 |
+| JSON App 重启恢复 | Pass（新增测试已类型检查） | Blocked | durable Receipt 不重复创建系统闹钟 |
+| local 有 / system 无 | Pass（新增测试已类型检查） | Blocked | stale Receipt 返回 `alarmSystemMismatch`，不返回成功 |
+| local 无 / system 有 | Pass（既有 reconcile 测试源码） | Blocked | `systemAlarmIDsMissingLocally` |
+| local / system 都有 | Pass（新增/既有测试源码） | Blocked | reconcile 一致后同 commandID 返回原 Receipt |
+| local / system 都无 | Pass（既有 reconcile 测试源码） | Blocked | 一致，可在正式确认后排程 |
+| 未 reconcile 前盲目排程 | Pass（生产构建） | Blocked | `confirmAndSchedule` 授权后强制 reconcile；不一致即阻断 |
+| App 启动/前台顺序 | Pass（新增测试已类型检查） | Blocked | B 生命周期协调器先 reconcile，失败也继续 plan refresh；App target 待 CR-003 |
+| 自定义声音缺失回退 | Pass（纯目录合同） | Blocked | `.named` 的真实失败与回退事务未在设备验证 |
+| Wake Check 第二闹钟 | Pass（flag 语义） | Blocked | 默认关闭；Receipt = `behindFeatureFlagDisabled` |
+
+## Real-device matrix
+
+真机证据必须包含设备型号、iOS/Xcode/SDK 版本、时间、步骤、真实 AlarmKit ID、系统结果、
+本地状态、截图/日志位置及失败恢复。当前没有设备或完整 Xcode，以下均为 **Blocked / Not run**。
+
+| 场景 | 状态 |
+|---|---|
+| 首次正式确认授权、拒绝、打开设置、回前台恢复 | Blocked |
+| 一次性主闹钟排程、真实 ID、本地 scheduled | Blocked |
+| 重复 commandID / 新 commandID | Blocked |
+| 排程、取消、响铃、停止 | Blocked |
+| 前台、后台、强杀、重启恢复 | Blocked |
+| local/system 四种组合 reconcile | Blocked |
+| 静音、专注、低电量、时区变化 | Blocked |
+| daily Snooze / important-day Open App 二选一 | Blocked |
+| 自定义声音成功、缺失与 systemDefault 回退 | Blocked |
+| Wake Check 第二闹钟共存、取消、恢复 | Blocked |
+| 删除未来闹钟后的系统核对 | Blocked |
+
+## PR #3 merge gate and Gate 5 release gate
+
+- **PR #3（纯 Swift 安全子集）**：A 对精确最新 head 最终只读复审 Approve，且该 head 的 PR Checks
+  全绿后可以先合入 main；不等待 CR-003 后续集成 PR 才能产生的 Simulator 或真机证据。
+- **Gate 5：Blocked。** PR #3 合入不代表 Gate 5 通过。真实 AlarmKit Adapter、App target、
+  Simulator build、真机矩阵继续由 CR-003 获正式批准后的独立集成 PR 交付；不得描述为 release-ready。

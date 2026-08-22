@@ -89,7 +89,7 @@ public actor InMemoryAlarmRuntimeStore: AlarmRuntimeStoring, AlarmRecoveryStorin
 }
 
 /// 不引入共享 SwiftData schema 的原子 JSON 持久化适配器。
-/// 当 OD-15 获批后可替换本类型，而不改变 Domain/UI。
+/// CR-002 / ADR-0008 已确认 MVP 继续 A/B 分域持久化；本类型只拥有 B 的 Alarm 数据。
 public actor JSONFileAlarmRuntimeStore: AlarmRuntimeStoring, AlarmRecoveryStoring {
     private struct Snapshot: Codable {
         var plans: [String: AlarmPlan] = [:]

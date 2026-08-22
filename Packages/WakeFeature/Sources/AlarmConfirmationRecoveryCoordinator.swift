@@ -66,13 +66,24 @@ public actor AlarmConfirmationRecoveryCoordinator {
                 await analytics.record(.permissionRecoveryOutcome, context: AnalyticsEventContext(outcome: .failure))
                 return current
             }
-            await analytics.record(.permissionRecoveryOutcome, context: AnalyticsEventContext(outcome: .success))
-            return await confirm()
+
+            // reconcile 一致只证明本地/系统事实没有冲突，不代表权限已经恢复。
+            // 必须以复用同一 commandID 的正式排程结果决定 permission recovery 成败。
+            let recovered = await confirm()
+            let outcome: AnalyticsOutcomeBucket
+            if case .scheduled = recovered {
+                outcome = .success
+            } else {
+                outcome = .failure
+            }
+            await analytics.record(.permissionRecoveryOutcome, context: AnalyticsEventContext(outcome: outcome))
+            return recovered
         } catch let error as AppError {
             current = .failed(error: error, action: Self.action(for: error))
         } catch {
             current = .failed(error: .alarmSystemMismatch, action: .manualResolution)
         }
+        await analytics.record(.permissionRecoveryOutcome, context: AnalyticsEventContext(outcome: .failure))
         return current
     }
 

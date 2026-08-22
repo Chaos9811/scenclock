@@ -4,5 +4,5 @@
 
 public enum AlarmCoreModuleInfo {
     public static let owner = "开发者 B"
-    public static let status = "B1-safe-core"
+    public static let status = "Gate5-safe-core-sdk-blocked"
 }
