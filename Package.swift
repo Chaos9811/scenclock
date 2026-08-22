@@ -222,5 +222,21 @@ let package = Package(
             dependencies: ["SettingsFeature", "AnalyticsCore", "AudioCore", "CoreDomain"],
             path: "Tests/SettingsFeatureTests"
         ),
+        // Gate 3：A/B Mock Golden Path 跨模块集成测试（双方所有权；仅使用 Fake/InMemory/NoOp）。
+        .testTarget(
+            name: "IntegrationTests",
+            dependencies: [
+                "CoreDomain",
+                "LifecycleCore",
+                "TomorrowFeature",
+                "ConfirmationFeature",
+                "WeatherCore",
+                "WakeSessionCore",
+                "WakeFeature",
+                "MotionScenes",
+                "TestSupport",
+            ],
+            path: "Tests/IntegrationTests"
+        ),
     ]
 )

@@ -55,7 +55,17 @@
   - 状态机迁移序列断言（AlarmLifecycle + WakeSession，Contracts/StateMachines.md）。
 - 出口验收：Golden Path 集成测试存在且在有工具链环境执行通过；
   任何一步失败可回放到具体状态迁移。
-- 状态：未开始。
+- 状态：**双方验收通过（2026-08-22）**。
+  - 集成测试：`Tests/IntegrationTests/MockGoldenPathIntegrationTests.swift`，完整跨越
+    `PlanRefreshCoordinator -> TomorrowScreenModel -> ConfirmationFlowModel ->`
+    `FakeAlarmPlanCommanding -> WakeSessionCoordinator -> WakeFeatureModel`；系统边界仅使用
+    Fake / InMemory / NoOp，未声称 AlarmKit 或第二闹钟 Wake Check 已经真机可靠。
+  - 状态证据：AlarmLifecycle 回放
+    `suggested -> confirmed -> scheduled -> ringing -> dismissed -> wakeCheckPending -> awake -> completed`；
+    WakeSession 回放 `active -> stoppedPendingCheck -> awakeConfirmed -> completed`。
+  - 验证：Windows Swift 6.3.3 聚焦测试 1 passed / 0 failures；全量 250 executed /
+    0 failures / 5 skipped（既有抽象合同基类）。
+  - B 只读复审：P0/P1/P2 均无，Approve；见 `Docs/Coordination/B-GATE3-REVIEW.md`。
 
 ## Gate 4 — Settings & Data Lifecycle（设置与数据生命周期）
 
