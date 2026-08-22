@@ -4,7 +4,7 @@
 - 审计方：开发者 A
 - 分支：`feature/A-gate4-data-lifecycle-001`
 - 范围：A 侧设置服务、偏好持久化、Settings 公开契约与
-  `ADataDeletionParticipant`；B 侧仅做只读消费面核对。
+  `ADataDeletionParticipant`；以及经 CR-002 批准、由 B 实施的 Settings 消费和公共删除集成证据。
 - 结论：**A 侧实现与获批的 CR-002 集成项均已交付；Gate 4 仅待最终 head 的 B 只读复审与 macOS CI。**
 
 ## A 侧交付矩阵

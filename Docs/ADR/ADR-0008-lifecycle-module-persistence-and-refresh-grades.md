@@ -16,7 +16,8 @@ AGENTS.md §7 的 16 个目录中没有应用层协调模块；`PlanRefreshCoord
 ## 决策
 
 1. **新增 A 属模块 `Packages/LifecycleCore`**（纯 Swift，依赖
-   CoreDomain/CalendarCore/PlanningCore/WeatherCore；不被任何 B 属模块依赖）。
+   CoreDomain/CalendarCore/PlanningCore/WeatherCore；不依赖任何 B 属模块，B 的
+   SettingsFeature 仅消费其公开接口）。
    承载 PlanRefreshCoordinator、设置 Store、删除参与者与给 B 的设置
    View State/Action/Route。根 `Package.swift` 相应新增 target/product
    （公共配置变更，沿用 A1–A3 追加 testTarget 的协调先例，注释说明）。
