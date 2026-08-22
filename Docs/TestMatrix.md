@@ -32,7 +32,9 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 | `git diff --check` | Pass | 无 whitespace error |
 | iOS `xcodebuild -list` | Blocked | `xcodebuild` 要求完整 Xcode，仓库当前也只有 `App/README.md` |
 | iOS Simulator build | Blocked | 无 workspace/project/scheme 与 iPhoneSimulator SDK |
-| GitHub macOS CI | Pass | PR #3 run #15（`swift-test-macos`）完成；Build 与 Test steps 均 success |
+| GitHub macOS CI run #15（历史代码 head） | Pass | head `0778185184fcbcbfaf3276e9132ba06c4c647c2c`；Build 与 Test steps 均 success |
+| GitHub macOS CI run #16（A 复审 head） | Pass | head `f01c9554a9811c05818c2105b3a7a2f8ee7cb1d8`；275 executed / 0 failures / 5 skipped |
+| PR #3 合并 CI 闸门 | Required | 本次及后续修复始终以 PR Checks 中**精确最新 head** 全绿为准；不因纯文档提交继续在本矩阵写死新 run 编号 |
 
 ## AlarmCore / permission / persistence focus
 
@@ -46,6 +48,7 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 | schedule 成功 + 本地持久化成功 | Pass（既有测试源码） | Blocked | 真实 AlarmKit ID 待设备 |
 | 持久化失败 + 补偿取消成功 | Pass（既有测试源码） | Blocked | 同 commandID 可重试 |
 | 持久化失败 + 补偿取消失败 | Pass（新增重启测试已类型检查） | Blocked | 持久化 orphan；重启后继续阻断盲目重试 |
+| recovery record 清理失败 | Pass（公开行为测试） | Blocked | remove 抛错映射 `alarmPersistenceFailed`；记录保留、reconcile 不报一致、排程调用保持 0；恢复后同 commandID 可重试 |
 | JSON App 重启恢复 | Pass（新增测试已类型检查） | Blocked | durable Receipt 不重复创建系统闹钟 |
 | local 有 / system 无 | Pass（新增测试已类型检查） | Blocked | stale Receipt 返回 `alarmSystemMismatch`，不返回成功 |
 | local 无 / system 有 | Pass（既有 reconcile 测试源码） | Blocked | `systemAlarmIDsMissingLocally` |
@@ -75,8 +78,9 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 | Wake Check 第二闹钟共存、取消、恢复 | Blocked |
 | 删除未来闹钟后的系统核对 | Blocked |
 
-## Release gate
+## PR #3 merge gate and Gate 5 release gate
 
-**Blocked。** 本分支只可交付纯 Swift 安全强化、SDK 声明证据与公共集成 CR；
-真实 AlarmKit Adapter、App target、Simulator build、真机矩阵和 A 最终只读复审未完成，
-不得把 Gate 5 标记为通过或 release-ready。
+- **PR #3（纯 Swift 安全子集）**：A 对精确最新 head 最终只读复审 Approve，且该 head 的 PR Checks
+  全绿后可以先合入 main；不等待 CR-003 后续集成 PR 才能产生的 Simulator 或真机证据。
+- **Gate 5：Blocked。** PR #3 合入不代表 Gate 5 通过。真实 AlarmKit Adapter、App target、
+  Simulator build、真机矩阵继续由 CR-003 获正式批准后的独立集成 PR 交付；不得描述为 release-ready。

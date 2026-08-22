@@ -111,6 +111,9 @@
   - 本机没有完整 Xcode、iPhoneOS/Simulator SDK 或真机；真实 Adapter、App build 和真机证据
     按 Stop Rule 阻塞，不能把 Gate 5 标记为通过。
   - 公共 App target / entitlement / workspace 集成已起草 CR-003，等待 A 批准后走独立集成 PR。
+  - PR #3 只交付纯 Swift 安全子集；A 对精确最新 head 最终复审 Approve 且该 head CI 全绿后
+    可以先合入 main，不等待 CR-003 后续集成 PR 的 Simulator/真机证据。PR #3 合入不代表
+    Gate 5 通过；真实系统集成与设备证据仍由 CR-003 独立交付。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

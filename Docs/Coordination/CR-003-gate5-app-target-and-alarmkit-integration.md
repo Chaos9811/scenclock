@@ -2,7 +2,7 @@
 
 - 发起人：开发者 B
 - 日期：2026-08-22
-- 状态：Proposed，等待开发者 A 批准
+- 状态：Proposed；开发者 A 原则接受最小边界，正式最终 Approve 仍待完成
 - 关联 ADR / OPEN_DECISIONS：ADR-0000、ADR-0001、ADR-0002、ADR-0005、OD-01、OD-02、OD-03、OD-07
 - 涉及关口：Gate 5 — Real Adapter Integration
 
@@ -14,6 +14,10 @@ AlarmKit 的真实 Adapter 还需要 iOS 26 SDK、AppIntents、权限说明、�
 
 这些都属于 `App/`、`Configuration/`、workspace/project 或公共 `Package.swift` 范围，不能混入
 B 的普通 AlarmCore 功能提交。Gate 5 必须先明确公共集成边界，再由独立集成 PR 实施。
+
+PR #3 仅交付 Gate 5 的纯 Swift 安全子集。它在 A 对精确最新 head 最终复审 Approve 且该 head
+CI 全绿后可以先合入 main，不等待本 CR 后续集成 PR 才能产生的 Simulator/真机证据。
+PR #3 合入不代表 Gate 5 通过，也不代表本 CR 已获正式批准。
 
 ## 2. 建议范围
 
@@ -86,4 +90,8 @@ Intent 行为、自定义声音格式或可靠性结论。
 - [ ] 完整 Xcode/iPhoneOS SDK 证据齐全
 - [ ] 独立公共集成 PR 已创建
 
-结论：**等待 A 批准。批准前不得实施公共 App/配置变更。**
+开发者 A 在 PR #3 review `4999821595` 中仅表示最小公共集成边界“原则上可接受”；这不是正式
+最终 Approve，所以上述复选框保持未勾选。
+
+结论：**等待 A 正式批准。批准前不得实施公共 App/配置变更；PR #3 可按自身独立闸门先合入，
+但 Gate 5 仍未通过。**

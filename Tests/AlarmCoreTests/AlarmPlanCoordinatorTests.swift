@@ -81,13 +81,39 @@ private actor FailingAlarmRuntimeStore: AlarmRuntimeStoring {
     func setFailStore(_ value: Bool) { shouldFailStore = value }
 }
 
+private actor FailingAlarmRecoveryStore: AlarmRecoveryStoring {
+    private var records: [CommandID: AlarmRecoveryRecord] = [:]
+    private var shouldFailRemove = false
+
+    func storeRecoveryRecord(_ record: AlarmRecoveryRecord) async throws {
+        records[record.commandID] = record
+    }
+
+    func loadRecoveryRecords() async throws -> [AlarmRecoveryRecord] {
+        Array(records.values)
+    }
+
+    func removeRecoveryRecord(commandID: CommandID) async throws {
+        if shouldFailRemove { throw InjectedFailure.expected }
+        records.removeValue(forKey: commandID)
+    }
+
+    func deleteAllRecoveryRecords() async throws -> Int {
+        let count = records.count
+        records.removeAll()
+        return count
+    }
+
+    func setFailRemove(_ value: Bool) { shouldFailRemove = value }
+}
+
 final class AlarmPlanCoordinatorTests: XCTestCase {
     private let now = DomainFixtures.date(year: 2026, month: 8, day: 17, hour: 21, minute: 30)
 
     private func makeSubject(
         scheduler: FakeAlarmSystemScheduler = FakeAlarmSystemScheduler(),
         store: FailingAlarmRuntimeStore = FailingAlarmRuntimeStore(),
-        recovery: InMemoryAlarmRuntimeStore = InMemoryAlarmRuntimeStore()
+        recovery: any AlarmRecoveryStoring = InMemoryAlarmRuntimeStore()
     ) -> AlarmPlanCoordinator {
         AlarmPlanCoordinator(
             scheduler: scheduler,
@@ -306,6 +332,55 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         await scheduler.addSystemAlarm(unknown)
         let bothMismatch = try await subject.reconcile()
         XCTAssertEqual(bothMismatch.systemAlarmIDsMissingLocally, Set([unknown]))
+    }
+
+    func testRecoveryRecordRemovalFailureBlocksReconcileAndSchedulingUntilRetry() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let recovery = FailingAlarmRecoveryStore()
+        let subject = makeSubject(scheduler: scheduler, recovery: recovery)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "recovery-remove-failure")!
+        let record = AlarmRecoveryRecord(
+            alarmPlanID: plan.id,
+            commandID: command,
+            mainAlarmID: MainAlarmID(rawValue: "already-compensated")!,
+            createdAt: now,
+            state: .compensatedFailure
+        )
+        try await recovery.storeRecoveryRecord(record)
+        await recovery.setFailRemove(true)
+
+        do {
+            _ = try await subject.reconcile()
+            XCTFail("remove failure must not return a consistent reconciliation report")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmPersistenceFailed)
+        }
+        let recordsAfterReconcileFailure = try await recovery.loadRecoveryRecords()
+        XCTAssertEqual(recordsAfterReconcileFailure, [record])
+
+        do {
+            _ = try await subject.confirmAndSchedule(plan, commandID: command)
+            XCTFail("confirm must not schedule while recovery cleanup is unresolved")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmPersistenceFailed)
+        }
+        let scheduleCountWhileUnresolved = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCountWhileUnresolved, 0)
+        let recordsAfterConfirmFailure = try await recovery.loadRecoveryRecords()
+        XCTAssertEqual(recordsAfterConfirmFailure, [record])
+
+        // 记录保留后，持久化恢复可用同一 commandID 重试；也可在恢复前供人工核对。
+        await recovery.setFailRemove(false)
+        let recoveredReport = try await subject.reconcile()
+        XCTAssertTrue(recoveredReport.isConsistent)
+        let recordsAfterRecovery = try await recovery.loadRecoveryRecords()
+        XCTAssertTrue(recordsAfterRecovery.isEmpty)
+
+        let receipt = try await subject.confirmAndSchedule(plan, commandID: command)
+        XCTAssertEqual(receipt.commandID, command)
+        let scheduleCountAfterRecovery = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCountAfterRecovery, 1)
     }
 
     func testJSONRestartReturnsDurableReceiptWithoutDuplicateSystemAlarm() async throws {
