@@ -71,7 +71,7 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 ## 4. 必读协作文档（按此顺序）
 
 1. `AGENTS.md` — 总规则：所有权边界、CR 流程、验证纪律、降级铁律；
-2. `Docs/Coordination/HANDOFFS.md` — Gate 1–6 关口状态（Gate 1/2/3 已交付，Gate 4 见 PR #2）；
+2. `Docs/Coordination/HANDOFFS.md` — Gate 1–6 关口状态（Gate 1–4 已交付；Gate 4 由 PR #2 合入生效）；
 3. `OPEN_DECISIONS.md` — 当前待决项（**先读这个，避免踩已知坑**）；
 4. `Contracts/InterfaceContracts.md` §2 — AlarmPlanCommanding 8 条合同（B 侧核心约束）；
 5. `Docs/Coordination/A5-B-REVIEW.md` + `B5-A-REVIEW.md` — 双方互审结论与遗留风险；
@@ -85,7 +85,7 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 | **OD-01**（App 装配） | 未开始；契约前置（CR-001）已清 | macOS 侧集成 PR，需双方 CR；剩余前置为真机证据 |
 | **B4 真机矩阵** | Blocked（B 本机无完整 Xcode/真机） | B 解决设备后按 Docs/TestMatrix.md 逐条记录证据 |
 | ~~Gate 3~~（Mock Golden Path 端到端） | **双方验收通过（2026-08-22）** | 跨 A/B 的 IntegrationTests 全绿；B 只读复审 Approve，见 HANDOFFS 与 B-GATE3-REVIEW |
-| **CR-002 / Gate 4**（设置与数据生命周期） | **实施完成，待最终 B 复审与 CI** | ADR-0008 Accepted、OD-15 关闭；Settings 消费与真实删除集成全绿；见 HANDOFFS、A-GATE4-AUDIT |
+| ~~CR-002 / Gate 4~~（设置与数据生命周期） | **双方验收通过（PR #2 合入时生效）** | B 最终只读复审 Approve；Windows 264/0/5；最终 macOS CI 由 PR 合并闸门核对 |
 | OD-12/14/16 | 真实适配器/视图层缓行 | 各有解除条件，见 OPEN_DECISIONS.md |
 
 ## 6. 铁律（违反即返工）

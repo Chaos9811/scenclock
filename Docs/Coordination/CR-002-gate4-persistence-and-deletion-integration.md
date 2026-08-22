@@ -80,7 +80,9 @@ Gate 4 要求“Schema 迁移策略有文档”以及删除后无残留。当前
 - `swift test --filter Gate4DataLifecycleIntegrationTests`：4 passed / 0 failures；真实组合
   `AppDataDeletionCoordinator + ADataDeletionParticipant + JSONFileSettingsBacking`。
 - `swift test`：264 executed / 0 failures / 5 skipped（既有抽象合同基类）。
-- macOS CI：最终 head 推送后核对；CI 成功前不关闭 Gate 4。
+- B 最终只读复审：`ebaa3f8`，P0/P1/P2/P3 均无，Approve；见
+  `Docs/Coordination/B-GATE4-FINAL-REVIEW.md`。
+- macOS CI：PR #2 最终 head 推送后核对；CI 成功并合入 main 前不关闭 Gate 4。
 - 系统框架证据：本 CR 不新增系统框架 API；SwiftData adapter 若实施，必须另附 macOS SDK 证据。
 
 ## 6. 回退方案
@@ -97,6 +99,7 @@ Gate 4 要求“Schema 迁移策略有文档”以及删除后无残留。当前
 - [x] ADR-0008 转 Accepted，OD-15 按决议更新
 - [x] B SettingsFeature 只消费 A Store/Provider，不复制业务逻辑
 - [x] 真实 A/B 删除集成覆盖授权、取消失败、部分失败、重试与重启无残留
+- [x] 开发者 B 最终只读复审 Approve（`ebaa3f8`；P0/P1/P2/P3 均无）
 - 结论记录：CR-002 获双方批准，可实施；B 初审见
-  `Docs/Coordination/B-GATE4-CR-REVIEW.md`。公共集成与 B SettingsFeature 完成后，最终 head
-  仍须由 B 再次只读复审。
+  `Docs/Coordination/B-GATE4-CR-REVIEW.md`，最终复审见
+  `Docs/Coordination/B-GATE4-FINAL-REVIEW.md`。PR #2 最终 head 的 macOS CI 全绿并合入 main 后生效。

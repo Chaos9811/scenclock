@@ -5,7 +5,8 @@
 - 分支：`feature/A-gate4-data-lifecycle-001`
 - 范围：A 侧设置服务、偏好持久化、Settings 公开契约与
   `ADataDeletionParticipant`；以及经 CR-002 批准、由 B 实施的 Settings 消费和公共删除集成证据。
-- 结论：**A 侧实现与获批的 CR-002 集成项均已交付；Gate 4 仅待最终 head 的 B 只读复审与 macOS CI。**
+- 结论：**A 侧实现与获批的 CR-002 集成项均已交付；B 最终只读复审已 Approve，
+  Gate 4 仅待 PR #2 最终 head 的 macOS CI 与合并生效。**
 
 ## A 侧交付矩阵
 
@@ -43,7 +44,8 @@
    `JSONFileSettingsBacking` 覆盖授权门、系统取消失败不删 A 数据、participant 部分失败、重试和重启无残留。
 4. OD-01 的真实 App target、路由和系统 Adapter 装配仍开放，但属于 Gate 5 入口后的 macOS/Xcode 集成，
    本 Gate 不把纯 Swift 模块测试描述为真实系统能力。
-5. 最终关闭条件只剩：B 对最终提交 head 再做一次只读复审，且该 head 的 macOS CI 全绿。
+5. B 已对 `ebaa3f8` 最终只读复审 Approve，P0/P1/P2/P3 均无；最终关闭条件只剩
+   PR #2 收口文档 head 的 macOS CI 全绿并合入 main。
 
 ## Verification
 
@@ -58,5 +60,5 @@
 
 ## Gate 判定
 
-Gate 4 实施项已齐，当前状态为 **待最终复审/CI**。B 对最终 head Approve 且 macOS CI 全绿后，
-可在本 PR 内把 HANDOFFS 更新为双方验收通过；此前不提前宣称 Gate 4 已关闭。
+Gate 4 实施与双方复审均已齐。HANDOFFS 的“双方验收通过”以 PR #2 最终 head 的 macOS CI
+全绿并合入 main 为生效条件；在合并发生前不提前宣称 Gate 4 已关闭。
