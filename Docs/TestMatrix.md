@@ -32,7 +32,7 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 | `git diff --check` | Pass | 无 whitespace error |
 | iOS `xcodebuild -list` | Blocked | `xcodebuild` 要求完整 Xcode，仓库当前也只有 `App/README.md` |
 | iOS Simulator build | Blocked | 无 workspace/project/scheme 与 iPhoneSimulator SDK |
-| GitHub macOS CI | Pending | PR 创建后必须全绿；未运行前不得写 Pass |
+| GitHub macOS CI | Pass | PR #3 run #15（`swift-test-macos`）完成；Build 与 Test steps 均 success |
 
 ## AlarmCore / permission / persistence focus
 
