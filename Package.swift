@@ -70,7 +70,7 @@ let package = Package(
         // ── B 的运行时与体验模块（A0 仅提供骨架占位）────────────
         .target(
             name: "AlarmCore",
-            dependencies: ["CoreDomain"],
+            dependencies: ["CoreDomain", "AudioCore"],
             path: "Packages/AlarmCore/Sources"
         ),
         .target(

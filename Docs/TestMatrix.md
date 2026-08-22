@@ -1,6 +1,6 @@
 # Gate 5 Test Matrix — B Alarm/Wake
 
-最后更新：2026-08-22
+最后更新：2026-08-23
 
 最新 main：`10215c2fb21f1af137b6fd9deed7a314c341e14e`（PR #3 merge commit）
 
@@ -20,20 +20,20 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | AlarmKit declaration inspection | Pass（声明取证） | 读取真实 iPhoneOS26.5 SDK 的 335 行 AlarmKit interface；同时核对 AppIntents/ActivityKit 相关声明 |
 | usage-description | Pass（配置/产物） | Apple 官方要求非空 `NSAlarmKitUsageDescription`；源码 Info.plist 与 Debug/Release 产物均已核对 |
 | entitlement / capability / signing | Blocked | 官方文档未列额外 AlarmKit entitlement，仓库不猜测；本机 0 signing identity、无受信任真机，实际 provisioning 未验证 |
-| Simulator runtime / device discovery | Blocked | 未安装/挂载 iOS 26 runtime；Codex 会话无法访问 CoreSimulator/CoreDevice XPC；没有可报告的 Simulator destination 或目标 iPhone |
+| Simulator runtime / device discovery | Partial Pass | iOS 26.5 build `23F77` 已安装；用户启动 iPhone 17 Pro，device metadata 有 boot 且无 shutdown；Codex XPC 仍不可访问，无法报告自动化 destination/UDID |
 
 ## Automated verification
 
 | 场景 | 状态 | 证据/备注 |
 |---|---|---|
-| `swift test` | Pass | Xcode 26.6 工具链：276 executed / 0 failures / 5 skipped |
+| `swift test --disable-sandbox` | Pass | Xcode 26.6 工具链：278 executed / 0 failures / 5 skipped |
 | `swift build -c release` | Pass | Xcode 26.6 工具链，Build complete |
 | Package iOS 平台 | Pass | `Package.swift` = iOS 26.0 + macOS 13；本地 products 被 App target 成功消费 |
 | project / shared scheme | Pass | `xcodebuild -list -project ScenClock.xcodeproj` 列出 ScenClock target/scheme 与全部 package schemes |
 | workspace 文件 | Blocked（当前会话） | XML lint 通过；当前沙箱中的 `xcodebuild -workspace` 无法识别 bundle，需在正常 Xcode 会话复核 |
-| iPhoneSimulator Debug SDK-only build | Pass | `ScenClock.app` 编译/链接成功，`BUILD SUCCEEDED`；未启动 Simulator |
-| iPhoneSimulator Release SDK-only build | Pass | production configuration 编译/链接成功；usage key 与中性 bundle ID 在产物中存在 |
-| 指定可启动 Simulator destination | Blocked / Not run | 无 Simulator runtime，不得把 generic SDK build 描述为 run |
+| iPhoneSimulator Debug generic build | Pass | 双架构编译/链接成功；真实 AlarmKit Adapter/AppIntent 参与编译，未安装/启动 App |
+| iPhoneOS Release generic build | Pass | arm64 无签名 production build 成功；usage key 与中性 bundle ID 保持不变 |
+| 指定可启动 Simulator destination | Blocked / Not run | iPhone 17 Pro 已手动 boot，但 Codex XPC 无法附着；generic build 不描述为 App run |
 | `git diff --check` | Pass | 无 whitespace error（最终上传前再次执行） |
 | GitHub macOS CI | Pending | 新分支推送并创建 Draft PR 后，以精确最新 head Checks 为准，不在纯文档变更中追逐写死 run 编号 |
 
@@ -45,19 +45,19 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | 生命周期顺序 | Pass（既有测试 + 装配审查） | `ApplicationLifecycleCoordinator` 先 reconcile，再 PlanRefresh；reconcile 失败不阻塞 refresh |
 | A PlanRefreshCoordinator 装配 | Blocked（依赖） | 保留具体类型的 DI 入口；A 的 EventKit/WeatherKit Adapter 未交付，不复制实现 |
 | Alarm/Wake 持久化 | Pass（安全子集） | 继续 B 分域 JSON；未创建共享 SwiftData Schema |
-| 当前系统调度器 | Safe fallback | 明确注入 `UnsupportedAlarmSystemScheduler`，不会伪造系统 ID、闹钟或 Receipt |
+| 当前系统调度器 | Compiled / behavior Not run | iOS 装配 `AlarmKitSystemScheduler`；首次确认才请求权限；启动只 reconcile，不创建闹钟 |
 | Wake Check 第二闹钟 | Pass（flag 语义） | 默认关闭；真实第二闹钟未实现、未验证 |
 
 ## AlarmCore / permission / persistence focus
 
 | 场景 | 纯 Swift状态 | AlarmKit/真机状态 | 说明 |
 |---|---|---|---|
-| 未正式确认不请求权限 | Pass | Blocked | 权限只从 `confirmAndSchedule` 进入；真实系统提示未验证 |
-| 首次确认请求权限 | Pass | Blocked | `notDetermined -> requestAuthorization` 合同已测 |
+| 未正式确认不请求权限 | Pass | Compiled / Not run | 权限只从 `confirmAndSchedule` 进入；真实系统提示未验证 |
+| 首次确认请求权限 | Pass | Compiled / Not run | `notDetermined -> requestAuthorization` 合同已测，SDK Adapter 已编译 |
 | 用户拒绝，不生成 Receipt | Pass | Blocked | schedule call count = 0 |
 | 设置返回后重读/重试 | Pass | Blocked | 先 reconcile，复用同 commandID；真实设置页/前台返回未运行 |
-| unsupported/denied 不生成成功 Receipt | Pass | Blocked | App 当前安全注入 Unsupported adapter |
-| schedule 成功 + 本地持久化成功 | Pass（Fake） | Blocked | 真实 AlarmKit ID 待设备 |
+| unsupported/denied 不生成成功 Receipt | Pass | Compiled / Not run | Adapter 映射 typed state/error；系统行为待运行 |
+| schedule 成功 + 本地持久化成功 | Pass（Fake） | Compiled / Not run | Adapter 返回 AlarmKit `Alarm.id` 的 UUID；真实 ID 待运行 |
 | 持久化失败 + 补偿取消成功 | Pass（Fake） | Blocked | 同 commandID 可安全重试 |
 | 持久化失败 + 补偿取消失败 | Pass（Fake） | Blocked | orphan 持久化；重启后阻断盲目重试 |
 | recovery record 清理失败 | Pass（公开行为测试） | Blocked | 映射 `alarmPersistenceFailed`；记录保留、reconcile 不一致、schedule count = 0 |
@@ -92,7 +92,6 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 
 - PR #3 已由 A Approve、CI run #17 全绿并合入 main；这只代表纯 Swift 安全子集合入。
 - CR-003 最小公共集成边界已由 A review `5000111385` 正式批准。
-- 本分支已完成当前环境可安全验证的 App/project/config 子集；真实 AlarmKit Adapter 仍按 Stop Rule
-  等待可启动 Simulator 后实施。
-- **Gate 5：Blocked / 未通过。** Simulator run、真实 Adapter、签名/真机矩阵和 A 侧
+- 本分支已完成真实 AlarmKit Adapter 的 SDK 编译与 App 安全装配；系统行为仍等待 Simulator/真机运行。
+- **Gate 5：Blocked / 未通过。** Simulator App run、签名/真机矩阵和 A 侧
   EventKit/WeatherKit Adapter 仍未完成。

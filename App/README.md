@@ -3,8 +3,8 @@
 Xcode App target 装配目录（AppContainer、路由、生命周期、系统入口）。
 
 - 状态：Gate 5 独立集成分支已创建最小 iOS 26+ App target、workspace 与共享 scheme。
-- 当前 App 使用 `UnsupportedAlarmSystemScheduler`，不会创建或伪造系统闹钟；真实 AlarmKit Adapter
-  必须等可启动的 iOS 26 Simulator 与真机证据后再接入。
+- iOS App 已装配 `AlarmKitSystemScheduler`；只有正式确认入口会请求权限和排程。当前最小 App 尚未
+  装配 A 的确认页面，因此不会在启动时创建闹钟，也不会伪造系统 ID 或 Receipt。
 - A 的 EventKit/WeatherKit Adapter 尚未交付，因此 `PlanRefreshCoordinator` 保留显式依赖注入入口；
   当前安全装配不复制 A 的 Provider 或计划业务。
 - 所有权：`App/` 只在集成 PR 中修改，或由双方明确指定一人处理（AGENTS.md §13）；B3/B4 由开发者 B 负责 App 生命周期装配。

@@ -53,8 +53,8 @@ private struct IntegrationStatusView: View {
             return "正在先执行 reconcile，再刷新计划。"
         case .completed(let reconcileSucceeded, let planRefreshAvailable):
             let alarm = reconcileSucceeded
-                ? "安全调度器核对完成；当前不会创建系统闹钟。"
-                : "AlarmKit Adapter 尚未接入，未报告系统闹钟成功。"
+                ? "AlarmKit 系统状态核对完成。"
+                : "AlarmKit 系统状态核对失败；未报告闹钟成功。"
             let plan = planRefreshAvailable
                 ? "计划刷新依赖已装配。"
                 : "等待开发者 A 的 EventKit/WeatherKit Adapter 后装配计划刷新。"

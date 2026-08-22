@@ -36,9 +36,13 @@ final class AppContainer: ObservableObject {
                 .appendingPathComponent("alarm-runtime.json")
         )
 
-        // Stop Rule: no real AlarmKit adapter is assembled until Simulator and device evidence exists.
+        #if os(iOS) && canImport(AlarmKit)
+        let scheduler: any AlarmSystemScheduling = AlarmKitSystemScheduler()
+        #else
+        let scheduler: any AlarmSystemScheduling = UnsupportedAlarmSystemScheduler()
+        #endif
         let alarmCoordinator = AlarmPlanCoordinator(
-            scheduler: UnsupportedAlarmSystemScheduler(),
+            scheduler: scheduler,
             store: alarmStore,
             recoveryStore: alarmStore,
             clock: AppSystemClock()

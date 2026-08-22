@@ -114,8 +114,11 @@
     App target/project/workspace/shared scheme，并完成 iPhoneSimulator 26.5 Debug/Release SDK-only build。
   - Apple 官方资料确认非空 `NSAlarmKitUsageDescription`；未列出额外 AlarmKit entitlement，
     仓库不猜测。当前没有签名 identity 或受信任真机。
-  - 当前没有可启动的 iOS 26 Simulator runtime，CoreSimulator/CoreDevice 也受会话权限阻塞；
-    真实 Adapter、Simulator run、真机证据与 A 的 EventKit/WeatherKit Adapter 仍未完成，Gate 5 未通过。
+  - iOS 26.5 runtime 已安装，用户手动启动 iPhone 17 Pro；真实 `AlarmKitSystemScheduler` 已完成
+    iPhoneSimulator/iPhoneOS SDK 编译并接入 App，只有该文件导入 AlarmKit/AppIntents。
+  - Codex 会话仍无法附着 CoreSimulator XPC；Simulator App run、真机证据与 A 的
+    EventKit/WeatherKit Adapter 仍未完成，Gate 5 未通过。
+  - AlarmKit Stop Intent 缺少冻结的领域协调入口；B 已提交 CR-004，批准前不绕过协调器实现。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

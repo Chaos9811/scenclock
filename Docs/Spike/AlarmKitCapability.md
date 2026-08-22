@@ -1,11 +1,11 @@
 # AlarmKit Capability Spike（Gate 5 真实 SDK 更新）
 
-日期：2026-08-22
+日期：2026-08-23
 
 执行环境：MacBook Air（Apple Silicon）、macOS 26.6.2（25G83）
 
-结论：**真实 iPhoneOS/iPhoneSimulator SDK 声明与 SDK-only App 编译已验证；可启动的
-Simulator runtime、真实 AlarmKit Adapter、签名和真机可靠性仍 Blocked。**
+结论：**真实 iPhoneOS/iPhoneSimulator SDK 声明、iOS 26.5 runtime 安装/手动启动和真实
+AlarmKit Adapter 编译已验证；Simulator App 自动运行、签名和真机可靠性仍 Blocked。**
 
 ## Toolchain evidence
 
@@ -18,8 +18,10 @@ Simulator runtime、真实 AlarmKit Adapter、签名和真机可靠性仍 Blocke
   `/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk`。
 - `xcodebuild -showsdks`：iOS 26.5 与 iOS Simulator 26.5 均可见。
 - 本机无有效代码签名 identity；未发现已连接且受信任的目标 iPhone。
-- 当前没有已安装/挂载的 iOS 26 Simulator runtime。Codex 会话无法连接
-  CoreSimulator/CoreDevice XPC，因此 device discovery、boot、launch 均未执行。
+- 已安装 iOS 26.5 Simulator runtime（build `23F77`，约 19 GB）。用户在桌面会话启动了
+  iPhone 17 Pro；device metadata 记录 `lastBootedAt = 2026-08-22T16:47:54Z` 且无 shutdown 记录。
+- Codex 会话仍无法连接 CoreSimulator/CoreDevice XPC，因此不能用 `simctl` 枚举 destination、
+  安装 App、启动 App 或抓取 Simulator UI；不得把手动 boot 描述成 App run。
 
 ## Installed AlarmKit declaration evidence
 
@@ -71,16 +73,21 @@ AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
   生命周期保持 reconcile 先于 PlanRefresh，且两者失败隔离。
 - A 的 EventKit/WeatherKit Adapter 尚未交付，`PlanRefreshCoordinator` 仅保留依赖注入边界，
   未复制 A 的 Provider 或业务逻辑。
-- 当前 App 明确注入 `UnsupportedAlarmSystemScheduler`：不会排程、取消或伪造系统闹钟/Receipt。
+- iOS App 已装配 `AlarmKitSystemScheduler`。只有该 Adapter 文件导入 AlarmKit/AppIntents；框架类型
+  不离开 AlarmCore。实现覆盖授权映射、固定时间排程、真实 UUID、取消幂等与系统 ID 查询。
+- daily 使用唯一 Snooze countdown 次操作；important-day 使用唯一 Open App `LiveActivityIntent`；
+  iOS 26.0/26.1 Alert initializer 均按真实 SDK availability 编译。
+- 当前未交付自定义声音资源，所有自定义预设在排程前安全回退 system default 并如实标记 Receipt；
+  `.named` 资源成功路径仍等待实际音频素材与真机验证。
 - Alarm/Wake 持久化继续使用 B 分域 JSON；未创建共享 SwiftData Schema。
 - Wake Check 第二闹钟继续默认关闭。
-- `xcodebuild -project ScenClock.xcodeproj -scheme ScenClock -sdk iphonesimulator` 的 Debug 与
-  Release SDK-only build 均成功。该结果证明 iOS 编译，不代表 Simulator 已启动或设备行为已验证。
+- `xcodebuild` 的 iPhoneSimulator 26.5 Debug 双架构 build 与 iPhoneOS 26.5 Release arm64 build
+  均成功，真实 Adapter/AppIntent 已参与编译。该结果不代表 App 已在 Simulator 或真机运行。
 
 ## Still blocked / not verified
 
-- 安装并启动 iOS 26 Simulator runtime，指定真实 Simulator destination 运行 App。
-- 实现与合同测试真实 AlarmKit Adapter（遵守本 Spike 先启动 Simulator 的 Stop Rule）。
+- 从当前 Codex 会话附着已启动的 Simulator destination，安装并运行 App、抓取 UI/日志。
+- 在 Simulator 执行授权、排程、取消、reconcile 与 App 重启路径；Simulator 不能证明的行为继续转真机。
 - 设备授权、排程、真实 AlarmKit ID、取消、停止、响铃与 App 前台恢复。
 - provisioning/capability、签名、付费账户要求。
 - 自定义声音文件格式/时长与失败后回退事务。
@@ -90,7 +97,8 @@ AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
 
 ## Product impact and stop decision
 
-- 未新增 `import AlarmKit` 的生产 Adapter；当前前置条件只能安全交付 App/project/config 子集。
+- 仅 `Packages/AlarmCore/Sources/AlarmKitSystemScheduler.swift` 导入 AlarmKit/AppIntents；Adapter 已编译，
+  系统行为仍未宣称通过。
 - Simulator build 成功不等于 Simulator run，更不等于真机可靠性。
 - 任何 unsupported/denied 路径都不会生成成功 Receipt。
 - Gate 5 与 Release Gate 均不得标记为通过。

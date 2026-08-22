@@ -61,9 +61,10 @@ Apple 官方文档明确要求非空 `NSAlarmKitUsageDescription`，已加入最
 文档没有列出额外 entitlement；本机也没有签名身份或受信任真机，因此设备 provisioning/capability
 仍是 Blocked，不根据论坛或名称猜测配置。
 
-当前会话已用 iPhoneSimulator 26.5 SDK 完成无签名 Debug/Release 编译，但未安装可启动的 iOS 26
-Simulator runtime，CoreSimulator/CoreDevice XPC 也不可访问；真实 Adapter、Intent、自定义声音及可靠性
-实现继续遵守 Stop Rule，不以 SDK-only 编译替代 Simulator/真机验证。
+已安装 iOS 26.5 runtime（build `23F77`），用户在桌面会话启动 iPhone 17 Pro；Codex 会话仍不能
+连接 CoreSimulator/CoreDevice XPC。真实 `AlarmKitSystemScheduler`、单一 Snooze/Open 次操作与
+AppIntent 已通过 iPhoneSimulator 26.5 和 iPhoneOS 26.5 编译，但 App run、自定义声音成功路径及
+可靠性仍遵守 Stop Rule，不以 generic build 替代 Simulator/真机验证。
 
 ## 5. 验证要求
 
@@ -105,5 +106,5 @@ Simulator runtime，CoreSimulator/CoreDevice XPC 也不可访问；真实 Adapte
 实现分支：`feature/B-gate5-app-alarmkit-integration-001`，基于 PR #3 合并后的 main
 `10215c2fb21f1af137b6fd9deed7a314c341e14e`。
 
-结论：**A 已正式批准最小公共集成边界，可以在独立 Draft PR 中实施 App/project/config 的安全子集；
-Simulator 启动、真实 AlarmKit Adapter、签名与真机矩阵仍未完成，Gate 5 仍未通过。**
+结论：**A 已正式批准最小公共集成边界；App/project/config 和真实 AlarmKit Adapter 已在独立
+Draft PR 实施并通过 SDK 编译。Simulator App run、签名与真机矩阵仍未完成，Gate 5 仍未通过。**
