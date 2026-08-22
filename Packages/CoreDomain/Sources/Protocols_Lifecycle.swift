@@ -14,12 +14,10 @@ public enum PlanRefreshTrigger: String, Codable, Sendable, CaseIterable {
     case preferencesChanged
 }
 
-/// 刷新结果。
-/// - suggested：首次生成建议；
-/// - changed：与上一次展示的计划不同（含旧/新，供 UI 与 change policy 决策）；
-/// - unchanged：无变化；
-/// - needsConfirmation：候选接近 / 信息不足，询问一次，不静默猜测（A2）；
-/// - unavailable：读取失败 / 无候选；保留最近可显示状态并标记 stale。
+/// 刷新结果（A0 冻结版，五态）。
+/// - Warning: 已由 LifecycleCore.PlanRefreshOutcome（七态，A6 生产语义）取代，见 CR-001。
+///   本类型无任何代码消费方，仅为冻结历史保留；新代码不得引用。
+@available(*, deprecated, message: "由 LifecycleCore.PlanRefreshOutcome 与 PlanRefreshCoordinator.refresh(→PlanViewState) 取代，见 CR-001")
 public enum PlanRefreshOutcome: Hashable, Sendable {
     case suggested(MorningPlan)
     case changed(previous: MorningPlan?, latest: MorningPlan)
@@ -28,9 +26,10 @@ public enum PlanRefreshOutcome: Hashable, Sendable {
     case unavailable(previousDisplayable: MorningPlan?, isStale: Bool)
 }
 
-/// 刷新协调入口。Feature 与 App 生命周期只调用本入口，
-/// 不得复制候选选择、变化策略或天气刷新逻辑（AGENTS.md §6）。
-/// 协调器不得直接排程、更新或取消 AlarmKit 闹钟。
+/// 刷新协调入口（A0 冻结版）。
+/// - Warning: 实际入口为 LifecycleCore.PlanRefreshCoordinator.refresh(trigger:) async -> PlanViewState，
+///   见 CR-001。本协议未被实现，仅为冻结历史保留；新代码不得引用。
+@available(*, deprecated, message: "由 LifecycleCore.PlanRefreshCoordinator.refresh(→PlanViewState) 取代，见 CR-001")
 public protocol PlanRefreshCoordinating: Sendable {
     func refresh(trigger: PlanRefreshTrigger) async -> PlanRefreshOutcome
 }

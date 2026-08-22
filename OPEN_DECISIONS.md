@@ -21,10 +21,16 @@
 | OD-14 | WeatherKit 适配器未实现（A 侧 Windows 无 WeatherKit SDK，按 Stop rules 不发明 API；中国区数据/配额未知，与 OD-08 关联） | WeatherCore 真实数据链路；A6 在此之前使用 FakeWeatherProvider | 领域路径（条件码词汇/阈值引擎/单动作建议/场景描述符/缓存/归因契约）已交付并验证（ADR-0004）；契约 WeatherProviding 不变 | macOS/Xcode 侧提供 WeatherKit 授权/小时预报/severe alert 证据后实现 Adapter（WeatherKit 类型不得离开 Adapter）并补合同测试 |
 | OD-15 | SwiftData 持久化适配器缓行（A 侧 Windows 无 SwiftData；iOS 侧 Store/迁移策略未定） | LifecycleCore 设置持久化（ADR-0008 §2） | 领域 Store 只依赖 SettingsBacking 端口；已交付 InMemorySettingsBacking（测试/无磁盘场景）与 JSONFileSettingsBacking（原子写入，重启恢复已验证） | 若采用 SwiftData 或共享 Schema，必须先提 CR（含迁移说明与删除协调影响），再实现 SettingsBacking 适配器 |
 | OD-16 | A4 的 SwiftUI 视图层无法在 Windows 交付（工具链无 SwiftUI 模块，swiftc -typecheck 已证实）；本次只交付展示层领域模型与测试 | Onboarding/Tomorrow/Confirmation Feature 的视图、Preview、无障碍视觉验证 | State/Action/Service 展示层已交付并测试（PLAN_TO_ALARM_HANDOFF.md 记录交接语义）；不发明私有替代 API（Stop rules） | macOS 侧（A 在 B5 前或 B 协助）补薄视图层绑定 State/Action，并附 Preview/无障碍证据 |
-| OD-17 | 同名类型债务：CoreDomain.PlanRefreshOutcome（A0 冻结）与 LifecycleCore.PlanRefreshOutcome（A6 扩展版）并存；A6 的 PlanRefreshCoordinator 未实现冻结协议 PlanRefreshCoordinating（返回类型不同） | 同时 import 两模块的消费方（TomorrowFeatureTests 首次踩到）；B3 按文档装配时需以 LifecycleCore 实际入口为准 | 测试内用模块限定名消歧；不改冻结类型（需 CR）。B5 审查（2026-08-21）正式请求 A 发起 CR；B3 装配已用显式闭包规避。**CR-001 已提交**（Docs/Coordination/CR-001-plan-refresh-outcome-unification.md，Proposed：旧类型 deprecated + 合同行正名 v0.2） | 待 B Approve CR-001 → A 实施（附构建/测试证据）→ OD-17 关闭；CR 前保持现状，App 装配使用模块限定名/显式闭包 |
+| OD-17 | ~~同名类型债务~~ **已解除（2026-08-22，CR-001 实施完成）** | — | 详见“已解除” | 见“已解除” |
 
 ## 已解除
 
+- **OD-17（2026-08-22）**：CR-001 经 B Approve（`currylyu975-ui`，2026-08-21）后由 A 实施完成。
+  CoreDomain 旧版 `PlanRefreshOutcome`（五态）与 `PlanRefreshCoordinating` 标记 `@available(*, deprecated)`
+  （保留不删，零代码消费方）；`Contracts/InterfaceContracts.md` 升级 Frozen v0.2，§1 行正名为实际入口
+  `PlanRefreshCoordinator.refresh(trigger:) async -> PlanViewState`（LifecycleCore，七态语义）；
+  `App/README.md` 装配措辞同步。验证：Windows `swift build` 通过、`swift test` 249 用例 0 failures、
+  deprecation 警告 0（符合 CR-001 §5 预期）。App 装配（OD-01）的契约前置已清。
 - **OD-11（2026-08-21）**：双端验证完成。macOS 侧正式 swift test 由 GitHub Actions workflow
   `swift-test-macos`（macos-15 runner，Xcode 16.4，完整 XCTest）执行，run
   https://github.com/Chaos9811/scenclock/actions/runs/32441554195 全绿：**254 用例：249 passed /

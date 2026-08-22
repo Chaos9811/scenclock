@@ -1,6 +1,10 @@
 # Contracts/InterfaceContracts.md
 
-状态：**Frozen v0.1（A0）**｜Owner：开发者 A｜变更需走 CR
+状态：**Frozen v0.2（2026-08-22，CR-001）**｜Owner：开发者 A｜变更需走 CR
+
+> v0.2 变更（CR-001，双方已 Approve）：§1 中 `PlanRefreshCoordinating` 行正名为实际入口
+> `PlanRefreshCoordinator.refresh(trigger:) async -> PlanViewState`（LifecycleCore）；
+> CoreDomain 旧版 `PlanRefreshOutcome`（五态）与 `PlanRefreshCoordinating` 标记 deprecated（保留不删）。
 
 代码事实源：`Packages/CoreDomain/Sources/Protocols_*.swift`。
 
@@ -25,7 +29,7 @@
 | `MorningTemplateStoring` | A6 | SettingsFeature(B3, 经公开接口) | 非法时长模型层拒绝 |
 | `CalendarSelectionStoring` | A6 | 同上 | 来源消失可预测，不删闹钟 |
 | `WeatherLocationStoring` | A6 | 同上 | 不保存位置轨迹 |
-| `PlanRefreshCoordinating` | A6 PlanRefreshCoordinator | App 生命周期(B3 装配) | 五种结果语义；不直接排程/取消闹钟 |
+| `PlanRefreshCoordinator.refresh(trigger:) async -> PlanViewState`（LifecycleCore） | A6 PlanRefreshCoordinator | App 生命周期(B3 装配)、TomorrowFeature(A4) | 七种结果语义（A0 五态基线的超集，映射见 CR-001 §3）；不直接排程/取消闹钟 |
 | `AppDataDeletionParticipant` | A6(A 侧) / B6(B 侧) | AppDataDeletionCoordinator | 不删他人数据；结构化结果 |
 | `AppDataDeleting` | B6 Coordinator | SettingsFeature | 部分失败 ≠ 全部成功 |
 | `AnalyticsRecording` | B6（此前 TestSupport） | 各 Feature | 冻结事件；失败 NoOp |
