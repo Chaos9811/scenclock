@@ -226,6 +226,7 @@ let package = Package(
         .testTarget(
             name: "IntegrationTests",
             dependencies: [
+                "AnalyticsCore",
                 "CoreDomain",
                 "LifecycleCore",
                 "TomorrowFeature",

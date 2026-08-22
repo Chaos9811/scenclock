@@ -10,7 +10,7 @@
 Gate 4 要求“Schema 迁移策略有文档”以及删除后无残留。当前事实是：
 
 - A 侧五域已通过 `SettingsBacking` 落到原子 JSON 文件，重启恢复与 A participant 删除已验证；
-- ADR-0008 仍为 Draft，OD-15 尚未决定是否必须增加 SwiftData adapter；
+- ADR-0008 / OD-15 在本 CR 批准前尚未决定是否必须增加 SwiftData adapter；
 - B 的统一删除协调器只使用 Stub participant 测试，尚未真实组合 A participant；
 - B 的 SettingsFeature 目前只消费 A 的 Route，尚未消费 A 的 View State/Action 完成加载与保存。
 
@@ -76,8 +76,11 @@ Gate 4 要求“Schema 迁移策略有文档”以及删除后无残留。当前
 - `swift test`：254 executed / 0 failures / 5 skipped（既有抽象合同基类）。
 - 已覆盖五域 JSON 重启恢复、损坏 JSON 失败、A 删除全成功/部分失败/安全重试、
   JSON 删除后重启无残留。
-- 真实 A/B 删除集成测试、macOS CI 与 SettingsFeature 消费测试：**待 CR 批准后执行**，
-  未声称通过。
+- `swift test --filter SettingsFeatureTests`：9 passed / 0 failures。
+- `swift test --filter Gate4DataLifecycleIntegrationTests`：4 passed / 0 failures；真实组合
+  `AppDataDeletionCoordinator + ADataDeletionParticipant + JSONFileSettingsBacking`。
+- `swift test`：264 executed / 0 failures / 5 skipped（既有抽象合同基类）。
+- macOS CI：最终 head 推送后核对；CI 成功前不关闭 Gate 4。
 - 系统框架证据：本 CR 不新增系统框架 API；SwiftData adapter 若实施，必须另附 macOS SDK 证据。
 
 ## 6. 回退方案
@@ -89,7 +92,11 @@ Gate 4 要求“Schema 迁移策略有文档”以及删除后无残留。当前
 
 ## 7. 决议
 
-- [ ] 开发者 A Approve
-- [ ] 开发者 B Approve
-- [ ] ADR-0008 转 Accepted，OD-15 按决议更新
-- 结论记录：等待 B 只读复审与批准；批准前 Gate 4 保持进行中。
+- [x] 开发者 A Approve（2026-08-22）
+- [x] 开发者 B Approve（2026-08-22；PR #2 初始 head `b23b4ae` 只读复审）
+- [x] ADR-0008 转 Accepted，OD-15 按决议更新
+- [x] B SettingsFeature 只消费 A Store/Provider，不复制业务逻辑
+- [x] 真实 A/B 删除集成覆盖授权、取消失败、部分失败、重试与重启无残留
+- 结论记录：CR-002 获双方批准，可实施；B 初审见
+  `Docs/Coordination/B-GATE4-CR-REVIEW.md`。公共集成与 B SettingsFeature 完成后，最终 head
+  仍须由 B 再次只读复审。

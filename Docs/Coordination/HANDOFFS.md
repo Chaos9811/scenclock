@@ -78,14 +78,18 @@
   - B：SettingsFeature 完整实现；A：模板/日历选择/天气位置 store 落库。
 - 出口验收：删除“我的数据”后无残留（合同测试断言）；
   Schema 迁移策略有文档；权限申请点与 PRD §17 一致。
-- 状态：**进行中（2026-08-22）**。
+- 状态：**待最终复审/CI（2026-08-22）**。
   - A 侧审计与补强：五域 Store、JSON 重启恢复、损坏数据失败、A participant
     全成功/部分失败/安全重试及删除后重启无残留已验证；见
     `Docs/Coordination/A-GATE4-AUDIT.md`。
-  - 待决：ADR-0008 / OD-15 的 MVP 持久化边界、B SettingsFeature 对 A State/Action 的完整消费、
-    真实 A/B participant 统一删除集成测试；见
-    `Docs/Coordination/CR-002-gate4-persistence-and-deletion-integration.md`。
-  - 未满足出口前不得标记 Gate 4 通过。
+  - CR-002 已获 A/B Approve：ADR-0008 转 Accepted、OD-15 关闭；MVP 使用 A/B 分域持久化，
+    A 五域固定为逻辑 Schema v1，并记录先校验旧数据、原子写新数据、回读后再清旧数据的迁移纪律。
+  - B SettingsFeature 已通过薄 Model 消费 A 的模板/日历/天气 Store 与 Provider，不复制业务规则；
+    聚焦测试 9 passed / 0 failures。
+  - 真实删除集成已组合 B `AppDataDeletionCoordinator`、A `ADataDeletionParticipant` 与 JSON backing，
+    覆盖授权门、系统取消失败不删 A 数据、部分失败、重试与重启无残留；聚焦测试 4 passed / 0 failures。
+  - Windows 全量：264 executed / 0 failures / 5 skipped。最终 B 只读复审与最终 head macOS CI
+    通过前不得标记 Gate 4 通过。
 
 ## Gate 5 — Real Adapter Integration（真实适配器接入）
 

@@ -5,7 +5,7 @@
 - 分支：`feature/A-gate4-data-lifecycle-001`
 - 范围：A 侧设置服务、偏好持久化、Settings 公开契约与
   `ADataDeletionParticipant`；B 侧仅做只读消费面核对。
-- 结论：**A 侧实现已交付，验证证据已补强；Gate 4 尚不可关闭。**
+- 结论：**A 侧实现与获批的 CR-002 集成项均已交付；Gate 4 仅待最终 head 的 B 只读复审与 macOS CI。**
 
 ## A 侧交付矩阵
 
@@ -22,6 +22,8 @@
 | 删除失败/重试 | 单域失败上报 `.failed`，其余域继续；清除故障后重试可删除剩余记录 | 已验证 |
 | 删除后重启 | 真实 JSON 文件 backing 删除后重新创建五个 Store，逐项断言无残留 | 已验证 |
 | B 消费契约 | `PlanningSettingsRoute`、三组 View State/Action、提供方无关日历帮助、Apple Weather 归因 | 已冻结并有 A 侧合同测试 |
+| B Settings 消费 | B 的三个 Settings model 只委托 A 的 Store/Provider，覆盖模板、日历来源与天气位置加载/保存/失败 | 已验证 |
+| 真实统一删除 | `AppDataDeletionCoordinator` 组合真实 `ADataDeletionParticipant` 与 JSON backing | 已验证 |
 
 ## PRD 权限与隐私核对
 
@@ -31,28 +33,30 @@
 - AlarmKit：A 侧设置与持久化代码不请求 AlarmKit 权限；首次正式确认的权限流程仍属 B。
 - 删除：A participant 只删除 A 自有数据；未来系统闹钟必须先由 B 协调器取消、持久化并 reconcile。
 
-## 未满足的 Gate 4 出口
+## Gate 4 出口收口
 
-1. **持久化 Schema / 迁移未获双方批准。** ADR-0008 仍为 Draft，OD-15 仍开放。
-   当前可运行事实是 A 的原子 JSON adapter；是否把它确认为 MVP 持久化边界，或继续要求
-   SwiftData adapter，必须先由 CR-002 决议，不能由 A 单方改变共享 Schema。
-2. **B SettingsFeature 尚未完整消费 A 的 State/Action。** 当前 B 侧只路由到
-   `PlanningSettingsRoute`；仓库中没有加载/保存模板、日历来源和天气位置的组合 Model/View。
-   A 不在本分支修改 B 所有权目录。
-3. **统一删除缺真实 A/B 组合测试。** B 的 `AppDataDeletionCoordinator` 已支持注入 participant，
-   但现有测试使用 Stub；尚未用真实 `ADataDeletionParticipant` 证明协调删除后五域无残留。
-   该测试需要给公共 `IntegrationTests` 增加 `AnalyticsCore` 依赖，列入 CR-002。
-4. **App 装配仍未完成。** OD-01 阻塞真实 Settings 路由、持久化目录和 A/B participant 注入。
+1. CR-002 已获 A/B Approve；ADR-0008 已转 Accepted，OD-15 已关闭。MVP 固定为 A/B 分域持久化，
+   A 五域逻辑 Schema v1 与破坏性迁移纪律已入 ADR。
+2. B 已在自有 `SettingsFeature` 中完成模板、日历来源和天气位置的薄消费 Model；没有复制 A 算法，
+   也没有引入 EventKit、WeatherKit、AlarmKit 或 SwiftData 类型。
+3. 公共 `IntegrationTests` 已用真实 `AppDataDeletionCoordinator + ADataDeletionParticipant +`
+   `JSONFileSettingsBacking` 覆盖授权门、系统取消失败不删 A 数据、participant 部分失败、重试和重启无残留。
+4. OD-01 的真实 App target、路由和系统 Adapter 装配仍开放，但属于 Gate 5 入口后的 macOS/Xcode 集成，
+   本 Gate 不把纯 Swift 模块测试描述为真实系统能力。
+5. 最终关闭条件只剩：B 对最终提交 head 再做一次只读复审，且该 head 的 macOS CI 全绿。
 
 ## Verification
 
 - 基线：`swift test --filter LifecycleCoreTests`：41 passed / 0 failures。
 - 补强后：`swift test --filter LifecycleCoreTests`：45 passed / 0 failures。
-- 全量：`swift test`：254 executed / 0 failures / 5 skipped（既有抽象合同基类）。
-- 新增覆盖：五域重启恢复、损坏 JSON、不完整删除后的安全重试、JSON 删除后重启无残留。
+- Settings：`swift test --filter SettingsFeatureTests`：9 passed / 0 failures。
+- 真实删除集成：`swift test --filter Gate4DataLifecycleIntegrationTests`：4 passed / 0 failures。
+- 全量：`swift test`：264 executed / 0 failures / 5 skipped（既有抽象合同基类）。
+- 新增覆盖：五域重启恢复、损坏 JSON、不完整删除后的安全重试、JSON 删除后重启无残留、
+  B 设置消费和真实 A/B 删除协调链路。
 - PRD DOCX 已做结构化读取；本机缺少 LibreOffice，未完成页面渲染视觉检查，未改动 PRD。
 
 ## Gate 判定
 
-Gate 4 状态应为 **进行中**，而不是通过。A 侧可交付代码与证据已齐；下一关口动作是
-开发者 B 审批 CR-002，并完成 SettingsFeature 消费与真实 A/B 删除集成测试。
+Gate 4 实施项已齐，当前状态为 **待最终复审/CI**。B 对最终 head Approve 且 macOS CI 全绿后，
+可在本 PR 内把 HANDOFFS 更新为双方验收通过；此前不提前宣称 Gate 4 已关闭。

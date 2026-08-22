@@ -19,12 +19,17 @@
 | OD-12 | EventKitCalendarProvider 适配器未实现（A 侧 Windows 无 EventKit SDK，按 Stop rules 不发明 API） | CalendarCore 真实数据链路；A2/A6 在此之前使用 FakeCalendarProvider | 领域路径（稳定键/标准化/手动重要日）已交付并验证（ADR-0007）；契约 CalendarProviding 不变 | macOS/Xcode 侧（A 或 B 协助）提供 EKEventStore 授权/occurrence/变化通知证据后实现并补合同测试 |
 | OD-13 | A1 契约的 Commitment 无“日历优先级”字段，A2 排序暂不消费该因子 | CommitmentSelection 评分规则 | 评分只用已有字段（手动标记/关键词/接受状态/地点链接/模板匹配/时间次序）；若产品要求优先级参与排序，需 CR 扩展 Commitment | 产品提出需求时发起 CR |
 | OD-14 | WeatherKit 适配器未实现（A 侧 Windows 无 WeatherKit SDK，按 Stop rules 不发明 API；中国区数据/配额未知，与 OD-08 关联） | WeatherCore 真实数据链路；A6 在此之前使用 FakeWeatherProvider | 领域路径（条件码词汇/阈值引擎/单动作建议/场景描述符/缓存/归因契约）已交付并验证（ADR-0004）；契约 WeatherProviding 不变 | macOS/Xcode 侧提供 WeatherKit 授权/小时预报/severe alert 证据后实现 Adapter（WeatherKit 类型不得离开 Adapter）并补合同测试 |
-| OD-15 | SwiftData 持久化适配器缓行（A 侧 Windows 无 SwiftData；iOS 侧 Store/迁移策略未定） | LifecycleCore 设置持久化（ADR-0008 §2） | 领域 Store 只依赖 SettingsBacking 端口；已交付 InMemorySettingsBacking（测试/无磁盘场景）与 JSONFileSettingsBacking（原子写入，重启恢复已验证） | 若采用 SwiftData 或共享 Schema，必须先提 CR（含迁移说明与删除协调影响），再实现 SettingsBacking 适配器 |
+| OD-15 | ~~SwiftData 持久化适配器缓行~~ **已解除（2026-08-22，CR-002）** | — | 详见“已解除” | 见“已解除” |
 | OD-16 | A4 的 SwiftUI 视图层无法在 Windows 交付（工具链无 SwiftUI 模块，swiftc -typecheck 已证实）；本次只交付展示层领域模型与测试 | Onboarding/Tomorrow/Confirmation Feature 的视图、Preview、无障碍视觉验证 | State/Action/Service 展示层已交付并测试（PLAN_TO_ALARM_HANDOFF.md 记录交接语义）；不发明私有替代 API（Stop rules） | macOS 侧（A 在 B5 前或 B 协助）补薄视图层绑定 State/Action，并附 Preview/无障碍证据 |
 | OD-17 | ~~同名类型债务~~ **已解除（2026-08-22，CR-001 实施完成）** | — | 详见“已解除” | 见“已解除” |
 
 ## 已解除
 
+- **OD-15（2026-08-22）**：CR-002 经 A/B Approve，MVP 明确采用 A/B 分域持久化；
+  A 的五域继续通过 `SettingsBacking` 使用原子 JSON，并冻结为逻辑 Schema v1。
+  ADR-0008 已转 Accepted，记录新 key/version、原子写入、回读成功后清旧数据、失败保留旧数据的
+  迁移纪律。MVP 不创建共享 SwiftData Schema；未来 SwiftData 只能作为 A 侧 adapter 另提 CR，
+  且须附 macOS SDK、迁移、重启和删除协调证据。
 - **OD-17（2026-08-22）**：CR-001 经 B Approve（`currylyu975-ui`，2026-08-21）后由 A 实施完成。
   CoreDomain 旧版 `PlanRefreshOutcome`（五态）与 `PlanRefreshCoordinating` 标记 `@available(*, deprecated)`
   （保留不删，零代码消费方）；`Contracts/InterfaceContracts.md` 升级 Frozen v0.2，§1 行正名为实际入口
