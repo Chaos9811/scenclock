@@ -5,8 +5,8 @@
 
 | # | 事项 | 影响范围 | 当前处理 | 责任方 / 解除条件 |
 |---|------|----------|----------|--------------------|
-| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | 根 Package.swift 聚合 16 模块（ADR-0000）；App/ 仅留 README 占位 | B 在 macOS 侧集成 PR（B3/B4），双方 CR |
-| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 契约按 PRD 语义冻结，实现细节留待真机证据；FakeAlarmPlanCommanding 提供行为基准 | B0 真机证据 → 回填 B 侧 ADR |
+| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | 根 Package.swift 聚合 16 模块（ADR-0000）；App/ 仅留 README 占位。2026-08-22 Gate 5 再核对：仍无完整 Xcode，已起草 CR-003，批准前不改公共配置 | 安装完整 Xcode + A 批准 CR-003 后，由 B 走独立集成 PR |
+| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 2026-08-22 已从 macOS 26.5 SDK 的 iOSSupport 读取 AlarmKit 6.3.2 接口并记录授权/排程/取消/查询签名；该接口明确 macCatalyst unavailable，本机仍无 iPhoneOS SDK/真机，故不实现或宣称真实 Adapter | 完整 Xcode iPhoneOS SDK 编译 + 真机证据 → 实现 Adapter 并回填 B 侧 ADR |
 | OD-03 | Wake Check 第二闹钟机制未通过真机验证 | ADR-0002、Configuration flag | feature flag 默认关闭；Receipt.wakeCheck 报告 behindFeatureFlagDisabled | B1 验证后由产品批准开启 |
 | OD-04 | Liquid Glass / iOS 26 UI API 可用性未验证 | DesignSystem、MotionScenes（B）与 Tomorrow/Confirmation（A）的视觉实现 | 骨架只依赖 SwiftUI 通用 API；具体 Glass API 使用待真机/SDK 文档核对后增量引入 | 各自 Owner 在实现 PR 中附 SDK 证据 |
 | OD-05 | “前一晚自动准备”的后台刷新能力是 best-effort | PlanRefreshCoordinator（A） | 不得把 best-effort 描述为可靠；刷新失败不影响已排程闹钟 | A1/A3 阶段给出刷新策略 ADR |

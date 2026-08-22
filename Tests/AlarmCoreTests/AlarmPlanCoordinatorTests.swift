@@ -1,5 +1,6 @@
 import AlarmCore
 import CoreDomain
+import Foundation
 import TestSupport
 import XCTest
 
@@ -163,6 +164,30 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         }
     }
 
+    func testDeniedAuthorizationRequestDoesNotScheduleAndSameCommandCanRecover() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setAuthorization(.notDetermined)
+        await scheduler.setRequestResult(.denied)
+        let subject = makeSubject(scheduler: scheduler)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "permission-recovery")!
+
+        do {
+            _ = try await subject.confirmAndSchedule(plan, commandID: command)
+            XCTFail("denied authorization must not return a receipt")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmPermissionDenied)
+        }
+        let scheduleCountAfterDenial = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCountAfterDenial, 0)
+
+        await scheduler.setAuthorization(.authorized)
+        let receipt = try await subject.confirmAndSchedule(plan, commandID: command)
+        XCTAssertEqual(receipt.commandID, command)
+        let scheduleCountAfterRecovery = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCountAfterRecovery, 1)
+    }
+
     func testPersistenceFailureCompensatesAndAllowsSameCommandRetry() async throws {
         let scheduler = FakeAlarmSystemScheduler()
         let store = FailingAlarmRuntimeStore()
@@ -214,6 +239,50 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         XCTAssertEqual(recoveryRecords.first?.state, .orphanNeedsAttention)
     }
 
+    func testPersistedOrphanBlocksBlindRetryAfterCoordinatorRestart() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scenclock-alarm-orphan-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recoveryURL = directory.appendingPathComponent("alarm-runtime.json")
+
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setCancelFailure(true)
+        let failingStore = FailingAlarmRuntimeStore()
+        await failingStore.setFailStore(true)
+        let firstRecoveryStore = JSONFileAlarmRuntimeStore(fileURL: recoveryURL)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "persisted-orphan")!
+        let firstCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: failingStore,
+            recoveryStore: firstRecoveryStore,
+            clock: FixedClock(now)
+        )
+
+        do {
+            _ = try await firstCoordinator.confirmAndSchedule(plan, commandID: command)
+            XCTFail("failed compensation must create an orphan")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmOrphanNeedsAttention)
+        }
+
+        let restartedRecoveryStore = JSONFileAlarmRuntimeStore(fileURL: recoveryURL)
+        let restartedCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: failingStore,
+            recoveryStore: restartedRecoveryStore,
+            clock: FixedClock(now)
+        )
+        do {
+            _ = try await restartedCoordinator.confirmAndSchedule(plan, commandID: command)
+            XCTFail("persisted orphan must block retry after restart")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmOrphanNeedsAttention)
+        }
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
+    }
+
     func testReconcileReportsAllFourLocalSystemCombinations() async throws {
         let scheduler = FakeAlarmSystemScheduler()
         let store = FailingAlarmRuntimeStore()
@@ -237,6 +306,74 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         await scheduler.addSystemAlarm(unknown)
         let bothMismatch = try await subject.reconcile()
         XCTAssertEqual(bothMismatch.systemAlarmIDsMissingLocally, Set([unknown]))
+    }
+
+    func testJSONRestartReturnsDurableReceiptWithoutDuplicateSystemAlarm() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scenclock-alarm-restart-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("alarm-runtime.json")
+        let scheduler = FakeAlarmSystemScheduler()
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "restart-idempotency")!
+
+        let firstStore = JSONFileAlarmRuntimeStore(fileURL: fileURL)
+        let firstCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: firstStore,
+            recoveryStore: firstStore,
+            clock: FixedClock(now)
+        )
+        let first = try await firstCoordinator.confirmAndSchedule(plan, commandID: command)
+
+        let restartedStore = JSONFileAlarmRuntimeStore(fileURL: fileURL)
+        let restartedCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: restartedStore,
+            recoveryStore: restartedStore,
+            clock: FixedClock(now)
+        )
+        let restored = try await restartedCoordinator.confirmAndSchedule(plan, commandID: command)
+
+        XCTAssertEqual(restored, first)
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
+    }
+
+    func testJSONRestartDoesNotReturnStaleReceiptWhenSystemAlarmIsMissing() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scenclock-alarm-mismatch-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("alarm-runtime.json")
+        let scheduler = FakeAlarmSystemScheduler()
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "restart-mismatch")!
+
+        let firstStore = JSONFileAlarmRuntimeStore(fileURL: fileURL)
+        let firstCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: firstStore,
+            recoveryStore: firstStore,
+            clock: FixedClock(now)
+        )
+        let receipt = try await firstCoordinator.confirmAndSchedule(plan, commandID: command)
+        await scheduler.removeSystemAlarm(receipt.mainAlarmID)
+
+        let restartedStore = JSONFileAlarmRuntimeStore(fileURL: fileURL)
+        let restartedCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: restartedStore,
+            recoveryStore: restartedStore,
+            clock: FixedClock(now)
+        )
+        do {
+            _ = try await restartedCoordinator.confirmAndSchedule(plan, commandID: command)
+            XCTFail("local-only receipt must not be returned as success")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .alarmSystemMismatch)
+        }
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
     }
 
     func testSoundFallbackAndProtectionAreReportedTruthfully() async throws {

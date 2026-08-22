@@ -34,8 +34,11 @@ private actor WakeCoordinatorStub: WakeSessionCoordinating {
 }
 
 private actor AnalyticsSpy: AnalyticsRecording {
-    private(set) var events: [AnalyticsEvent] = []
-    func record(_ event: AnalyticsEvent, context: AnalyticsEventContext) async { events.append(event) }
+    private(set) var records: [RecordedAnalyticsEvent] = []
+    var events: [AnalyticsEvent] { records.map(\.event) }
+    func record(_ event: AnalyticsEvent, context: AnalyticsEventContext) async {
+        records.append(RecordedAnalyticsEvent(event: event, context: context))
+    }
 }
 
 private actor AlarmCommandStub: AlarmPlanCommanding {
@@ -64,6 +67,11 @@ private struct ReconcilerStub: AlarmReconciling {
 private actor TriggerBox {
     var values: [PlanRefreshTrigger] = []
     func append(_ value: PlanRefreshTrigger) { values.append(value) }
+}
+
+private actor LifecycleTrace {
+    var steps: [String] = []
+    func append(_ step: String) { steps.append(step) }
 }
 
 final class WakeFeatureTests: XCTestCase {
@@ -135,6 +143,21 @@ final class WakeFeatureTests: XCTestCase {
         XCTAssertEqual(triggers, [.foregroundReturn])
     }
 
+    func testLifecycleReconcilesBeforeRefreshingPlan() async {
+        let trace = LifecycleTrace()
+        let lifecycle = ApplicationLifecycleCoordinator(actions: ApplicationLifecycleActions(
+            refreshPlan: { trigger in await trace.append("refresh:\(trigger)") },
+            reconcileAlarms: { await trace.append("reconcile") }
+        ))
+
+        let report = await lifecycle.handle(.launch)
+        let steps = await trace.steps
+
+        XCTAssertTrue(report.alarmReconcileSucceeded)
+        XCTAssertTrue(report.planRefreshRan)
+        XCTAssertEqual(steps, ["reconcile", "refresh:appLaunch"])
+    }
+
     func testPermissionRecoveryReusesSameCommandAndRequiresReceipt() async {
         let plan = DomainFixtures.makeAlarmPlan()
         let command = CommandID(rawValue: "recovery-command")!
@@ -169,5 +192,52 @@ final class WakeFeatureTests: XCTestCase {
         XCTAssertEqual(recovered, .scheduled(receipt))
         let commands = await alarm.commands
         XCTAssertEqual(commands, [command, command])
+    }
+
+    func testPermissionRecoveryDoesNotReportSuccessWhenPermissionIsStillDenied() async {
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "recovery-still-denied")!
+        let placeholderReceipt = AlarmScheduleReceipt(
+            alarmPlanID: plan.id,
+            mainAlarmID: MainAlarmID(rawValue: "never-scheduled")!,
+            commandID: command,
+            scheduledAt: DomainFixtures.date(year: 2026, month: 8, day: 17, hour: 21, minute: 30),
+            state: .scheduled,
+            didFallBackToSystemDefaultSound: false,
+            wakeCheck: .notApplicable,
+            protectionLocalActive: true,
+            protectionRemoteCompanion: .notImplementedInMVP
+        )
+        let alarm = AlarmCommandStub(receipt: placeholderReceipt, failure: .alarmPermissionDenied)
+        let analytics = AnalyticsSpy()
+        let recovery = AlarmConfirmationRecoveryCoordinator(
+            plan: plan,
+            commandID: command,
+            alarmCommand: alarm,
+            reconciler: ReconcilerStub(report: AlarmReconciliationReport(
+                localAlarmIDsMissingFromSystem: [],
+                systemAlarmIDsMissingLocally: [],
+                unresolvedRecoveryRecords: []
+            )),
+            analytics: analytics
+        )
+
+        let state = await recovery.returnedFromSystemSettings()
+        let records = await analytics.records
+
+        XCTAssertEqual(state, .failed(
+            error: .alarmPermissionDenied,
+            action: .openSystemSettingsThenReconcile
+        ))
+        XCTAssertEqual(records, [
+            RecordedAnalyticsEvent(
+                event: .alarmScheduleOutcome,
+                context: AnalyticsEventContext(outcome: .failure)
+            ),
+            RecordedAnalyticsEvent(
+                event: .permissionRecoveryOutcome,
+                context: AnalyticsEventContext(outcome: .failure)
+            ),
+        ])
     }
 }
