@@ -1,6 +1,6 @@
 # 情境闹钟 App — 项目移植提示词（交接给任意新 Agent）
 
-> 生成方：开发者 A ｜ 日期：2026-08-22 ｜ 仓库：`https://github.com/Chaos9811/scenclock`（私有）｜ main = `d66ffdf`
+> 生成方：开发者 A ｜ 日期：2026-08-22 ｜ 仓库：`https://github.com/Chaos9811/scenclock`（私有）｜ main = `48b9043`
 > 用法：将本文作为新 Agent 会话的**第一条系统提示词**。它假设你对本项目零先验，
 > 目标是让你在 30 分钟内建立完整上下文并能安全地继续开发。
 > 本提示词只给地图与纪律；所有事实以仓库内文件为准（冲突时仓库优先）。
@@ -21,7 +21,7 @@
 ```bash
 git clone https://github.com/Chaos9811/scenclock.git
 cd scenclock
-git checkout main   # HEAD 应为 d66ffdf 或更新
+git checkout main   # HEAD 应为 48b9043 或更新
 ```
 
 **验证基线（二选一或都做）**：
@@ -81,8 +81,8 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 
 | 项 | 状态 | 谁在做 / 下一步 |
 |---|---|---|
-| **CR-001**（OD-17：PlanRefreshOutcome 同名收敛） | Proposed，待 B Approve | B 签署 → A 实施（deprecated 标注 + 合同行 v0.2）→ 关闭 OD-17 |
-| **OD-01**（App 装配） | 未开始，被 CR-001 + 真机阻塞 | macOS 侧进行，需双方 CR |
+| ~~CR-001~~（OD-17：PlanRefreshOutcome 同名收敛） | **已实施完成（2026-08-22）** | B 已 Approve，A 已实施：旧类型 deprecated、InterfaceContracts v0.2、OD-17 关闭；CI 全绿 |
+| **OD-01**（App 装配） | 未开始；契约前置（CR-001）已清 | macOS 侧集成 PR，需双方 CR；剩余前置为真机证据 |
 | **B4 真机矩阵** | Blocked（B 本机无完整 Xcode/真机） | B 解决设备后按 Docs/TestMatrix.md 逐条记录证据 |
 | **Gate 3**（Mock Golden Path 端到端） | 未开始，条件已具备 | 双方；A 的 Tomorrow/Confirmation + B 的 WakeFeature 骨架已就位 |
 | OD-12/14/15/16 | 真实适配器/视图层缓行 | 各有解除条件，见 OPEN_DECISIONS.md |
@@ -109,6 +109,9 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 
 ## 8. 已知环境坑（节省你的时间）
 
+- **OD-17 同名债务已收敛（CR-001，2026-08-22）**：CoreDomain 旧版 `PlanRefreshOutcome`（五态）与
+  `PlanRefreshCoordinating` 已标记 `@available(*, deprecated)`（保留不删，零代码消费方）；实际入口是
+  LifecycleCore `PlanRefreshCoordinator.refresh(trigger:) async -> PlanViewState`（七态）。新代码不得引用旧类型。
 - **Windows Swift 工具链无 SwiftUI 模块**（`swiftc -typecheck` 实证）：A4 只交付纯 Swift 展示层，
   视图层缓行（OD-16）。不要试图在 Windows 写 SwiftUI。
 - **B 本机只有 CommandLineTools**（无 XCTest、SDK mismatch）：本地跑不了测试，用 GitHub Actions 代替。
@@ -123,6 +126,6 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 
 1. 克隆 + 跑通基线测试（§2）；
 2. 通读 §4 的六份文档；
-3. 在 `OPEN_DECISIONS.md` 找到与你角色相关的开放项；
+3. 在 `OPEN_DECISIONS.md` 找到与你角色相关的开放项（当前开放：OD-01/02/03/07/08/12/13/14/15/16；OD-09/10/11/17 已解除）；
 4. 向另一方（或项目协调人）报到，说明你的角色与计划接手的项；
 5. 任何改动前先确认所有权归属（§6.1），不确定就问。
