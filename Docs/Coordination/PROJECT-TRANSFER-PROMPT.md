@@ -1,6 +1,6 @@
 # 情境闹钟 App — 项目移植提示词（交接给任意新 Agent）
 
-> 生成方：开发者 A ｜ 日期：2026-08-22 ｜ 仓库：`https://github.com/Chaos9811/scenclock`（私有）｜ main = `48b9043`
+> 生成方：开发者 A ｜ 日期：2026-08-22 ｜ 仓库：`https://github.com/Chaos9811/scenclock`（私有）｜ Gate 4 集成 PR：`#2`
 > 用法：将本文作为新 Agent 会话的**第一条系统提示词**。它假设你对本项目零先验，
 > 目标是让你在 30 分钟内建立完整上下文并能安全地继续开发。
 > 本提示词只给地图与纪律；所有事实以仓库内文件为准（冲突时仓库优先）。
@@ -21,7 +21,7 @@
 ```bash
 git clone https://github.com/Chaos9811/scenclock.git
 cd scenclock
-git checkout main   # HEAD 应为 48b9043 或更新
+git checkout main   # Gate 4 合并后应包含 PR #2；以 origin/main 为准
 ```
 
 **验证基线（二选一或都做）**：
@@ -29,7 +29,7 @@ git checkout main   # HEAD 应为 48b9043 或更新
 - Windows：需 Swift 6.3.3 工具链，每个新 shell 先设环境（见 `Docs/` 或 AGENTS 说明），再 `swift test`；
 - 或直接看 GitHub Actions `swift-test-macos`（Xcode 16.4）最近一次 main 运行结果。
 
-**预期基线**：macOS CI **254 用例：249 passed / 0 failures / 5 skipped**
+**Gate 4 合并后的预期基线**：macOS CI **264 用例：259 passed / 0 failures / 5 skipped**
 （5 skipped = 抽象合同基类 `AlarmPlanCommandingContractTests` 自身，属正常）。
 **结果不符 → 先登记 `OPEN_DECISIONS.md` 或提 CR，不要直接改代码。**
 
@@ -55,7 +55,7 @@ Packages/
   AnalyticsCore/         # B：Consent 门控分析 + AppDataDeletionCoordinator（跨 A/B 删除协调）
   WakeFeature/           # B：起床页 Feature + App 生命周期协调器
   SettingsFeature/       # B：设置页（组合 LifecycleCore 路由，不复制算法）
-Tests/                   # 16 个模块测试目标 + ContractTests（合同）+ IntegrationTests（Gate 3）
+Tests/                   # 16 个模块测试目标 + ContractTests（合同）+ IntegrationTests（Gate 3/4）
 Docs/
   ADR/                   # 架构决策记录（ADR-0000..0008）
   Coordination/          # 全部协作文档（见 §4）
@@ -71,7 +71,7 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 ## 4. 必读协作文档（按此顺序）
 
 1. `AGENTS.md` — 总规则：所有权边界、CR 流程、验证纪律、降级铁律；
-2. `Docs/Coordination/HANDOFFS.md` — Gate 1–6 关口状态（Gate 1/2/3 已交付，4–6 未开始）；
+2. `Docs/Coordination/HANDOFFS.md` — Gate 1–6 关口状态（Gate 1–4 已交付；Gate 4 由 PR #2 合入生效）；
 3. `OPEN_DECISIONS.md` — 当前待决项（**先读这个，避免踩已知坑**）；
 4. `Contracts/InterfaceContracts.md` §2 — AlarmPlanCommanding 8 条合同（B 侧核心约束）；
 5. `Docs/Coordination/A5-B-REVIEW.md` + `B5-A-REVIEW.md` — 双方互审结论与遗留风险；
@@ -85,7 +85,8 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 | **OD-01**（App 装配） | 未开始；契约前置（CR-001）已清 | macOS 侧集成 PR，需双方 CR；剩余前置为真机证据 |
 | **B4 真机矩阵** | Blocked（B 本机无完整 Xcode/真机） | B 解决设备后按 Docs/TestMatrix.md 逐条记录证据 |
 | ~~Gate 3~~（Mock Golden Path 端到端） | **双方验收通过（2026-08-22）** | 跨 A/B 的 IntegrationTests 全绿；B 只读复审 Approve，见 HANDOFFS 与 B-GATE3-REVIEW |
-| OD-12/14/15/16 | 真实适配器/视图层缓行 | 各有解除条件，见 OPEN_DECISIONS.md |
+| ~~CR-002 / Gate 4~~（设置与数据生命周期） | **双方验收通过（PR #2 合入时生效）** | B 最终只读复审 Approve；Windows 264/0/5；最终 macOS CI 由 PR 合并闸门核对 |
+| OD-12/14/16 | 真实适配器/视图层缓行 | 各有解除条件，见 OPEN_DECISIONS.md |
 
 ## 6. 铁律（违反即返工）
 
@@ -126,6 +127,6 @@ AGENTS.md                # 协作总规则（所有权/CR/验证纪律/铁律）
 
 1. 克隆 + 跑通基线测试（§2）；
 2. 通读 §4 的六份文档；
-3. 在 `OPEN_DECISIONS.md` 找到与你角色相关的开放项（当前开放：OD-01/02/03/07/08/12/13/14/15/16；OD-09/10/11/17 已解除）；
+3. 在 `OPEN_DECISIONS.md` 找到与你角色相关的开放项（当前开放：OD-01/02/03/07/08/12/13/14/16；OD-09/10/11/15/17 已解除）；
 4. 向另一方（或项目协调人）报到，说明你的角色与计划接手的项；
 5. 任何改动前先确认所有权归属（§6.1），不确定就问。

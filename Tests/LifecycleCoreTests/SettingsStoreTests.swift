@@ -137,6 +137,71 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(restored, [template])
     }
 
+    func test_jsonFileBackingSurvivesRestartForAllAOwnedStores() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let template = DomainFixtures.makeOfficeTemplate()
+        let selections = [
+            CalendarSelection(
+                sourceID: CalendarSourceID(rawValue: "restart-source")!,
+                isEnabled: true,
+                priority: 0
+            ),
+        ]
+        let weatherPreference = WeatherLocationPreference.fixedCity(
+            .init(name: "北京", timeZoneIdentifier: "Asia/Shanghai")
+        )
+        let manualDay = try ManualImportantDayInput(
+            localKey: "restart-manual-day",
+            title: "客户拜访",
+            startsAt: DomainFixtures.eventStartsAt,
+            timeZoneIdentifier: "Asia/Shanghai"
+        )
+        let planRecord = StoredPlanRecord(
+            lastSuggestedPlan: DomainFixtures.makeMorningPlan(),
+            confirmedAlarm: DomainFixtures.makeAlarmPlan(),
+            confirmedPlan: DomainFixtures.makeMorningPlan(),
+            storedAt: LifecycleTestEnvironment.now
+        )
+
+        do {
+            let backing = JSONFileSettingsBacking(directoryURL: directory)
+            try await MorningTemplateStore(backing: backing).save(template)
+            try await CalendarSelectionStore(backing: backing).save(selections)
+            try await WeatherLocationStore(backing: backing).save(weatherPreference)
+            try await ManualImportantDayStore(backing: backing).save(manualDay)
+            try await PlanCacheStore(backing: backing).save(planRecord)
+        }
+
+        // 模拟 App 重启：所有 Store 与 backing 都重新创建，五域必须完整恢复。
+        let reopenedBacking = JSONFileSettingsBacking(directoryURL: directory)
+        let restoredTemplates = try await MorningTemplateStore(backing: reopenedBacking).loadAll()
+        let restoredSelections = try await CalendarSelectionStore(backing: reopenedBacking).loadSelections()
+        let restoredWeather = try await WeatherLocationStore(backing: reopenedBacking).loadPreference()
+        let restoredManualDays = try await ManualImportantDayStore(backing: reopenedBacking).loadAll()
+        let restoredPlan = try await PlanCacheStore(backing: reopenedBacking).load()
+        XCTAssertEqual(restoredTemplates, [template])
+        XCTAssertEqual(restoredSelections, selections)
+        XCTAssertEqual(restoredWeather, weatherPreference)
+        XCTAssertEqual(restoredManualDays, [manualDay])
+        XCTAssertEqual(restoredPlan, planRecord)
+    }
+
+    func test_corruptedJSONIsReportedAsPersistenceFailureNotEmptyData() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backing = JSONFileSettingsBacking(directoryURL: directory)
+        try backing.saveData(Data("not-json".utf8), key: "a6.morningTemplates")
+
+        do {
+            _ = try await MorningTemplateStore(backing: backing).loadAll()
+            XCTFail("损坏持久化数据不得被解释为空设置")
+        } catch {
+            XCTAssertEqual(error as? AppError, .alarmPersistenceFailed)
+        }
+    }
+
     func test_jsonFileBackingRemoveAndRemoveAll() async throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
