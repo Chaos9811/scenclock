@@ -1,0 +1,5 @@
+// Copy to LocalSigning.xcconfig (gitignored) only when a trusted device is available.
+// Never commit real Team IDs, signing identities, profiles, account data, or production bundle IDs.
+DEVELOPMENT_TEAM = YOUR_LOCAL_TEAM_ID
+PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev.local
+CODE_SIGNING_ALLOWED = YES

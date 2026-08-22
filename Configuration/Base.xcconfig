@@ -1,0 +1,9 @@
+// Gate 5 minimal public configuration. No production identity or account value belongs here.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1
+CODE_SIGN_STYLE = Automatic
+CODE_SIGNING_ALLOWED = NO
+
+// Optional, gitignored developer-specific signing values are loaded last.
+#include? "LocalSigning.xcconfig"

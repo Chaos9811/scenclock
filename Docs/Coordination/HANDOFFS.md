@@ -104,16 +104,18 @@
 - 出口验收：适配器合同测试与 Fake 版本同套件通过；
   unavailable 路径不影响已排程闹钟（mustNotCancelScheduledAlarm 断言）。
 - 状态：**B 侧进行中且受阻（2026-08-22）**。
-  - 已从 MacOSX26.5 SDK 的 iOSSupport 读取 AlarmKit 6.3.2 声明，确认授权、排程、取消、
-    系统 ID/状态查询、单一 secondary action 与声音类型；见 `Docs/Spike/AlarmKitCapability.md`。
+  - PR #3 已获 A 最终 Approve、CI run #17 全绿并合入 main `10215c2f…`；该合并只交付
+    纯 Swift 安全子集，不代表 Gate 5 通过。
+  - 已安装 Xcode 26.6 并从真实 iPhoneOS26.5 SDK 读取 AlarmKit 声明，确认授权、排程、取消、
+    停止、系统 ID/状态查询、单一 secondary action 与声音类型；见 `Docs/Spike/AlarmKitCapability.md`。
   - `AlarmPlanCoordinator` 已强化为正式确认取得权限后先 reconcile；stale Receipt、local/system
     mismatch、持久化 orphan 与重启恢复测试已新增。
-  - 本机没有完整 Xcode、iPhoneOS/Simulator SDK 或真机；真实 Adapter、App build 和真机证据
-    按 Stop Rule 阻塞，不能把 Gate 5 标记为通过。
-  - 公共 App target / entitlement / workspace 集成已起草 CR-003，等待 A 批准后走独立集成 PR。
-  - PR #3 只交付纯 Swift 安全子集；A 对精确最新 head 最终复审 Approve 且该 head CI 全绿后
-    可以先合入 main，不等待 CR-003 后续集成 PR 的 Simulator/真机证据。PR #3 合入不代表
-    Gate 5 通过；真实系统集成与设备证据仍由 CR-003 独立交付。
+  - CR-003 最小公共集成边界已由 A review `5000111385` 正式批准；独立分支已创建最小 iOS 26+
+    App target/project/workspace/shared scheme，并完成 iPhoneSimulator 26.5 Debug/Release SDK-only build。
+  - Apple 官方资料确认非空 `NSAlarmKitUsageDescription`；未列出额外 AlarmKit entitlement，
+    仓库不猜测。当前没有签名 identity 或受信任真机。
+  - 当前没有可启动的 iOS 26 Simulator runtime，CoreSimulator/CoreDevice 也受会话权限阻塞；
+    真实 Adapter、Simulator run、真机证据与 A 的 EventKit/WeatherKit Adapter 仍未完成，Gate 5 未通过。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

@@ -10,6 +10,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
+Configuration/LocalSigning.xcconfig
 
 # 密钥与个人数据（AGENTS.md §8.8）
 *.p12

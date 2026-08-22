@@ -22,11 +22,17 @@ swift build; swift test
 注意：MSVC 版本号目录（14.44.xxxxx）随 Build Tools 更新变化，以实际安装为准。
 已知无害警告：`.build/debug` 符号链接创建失败（Windows 权限，不影响构建结果）。
 
-## B 侧：macOS（预期路径）
+## B 侧：macOS（已验证，2026-08-22）
 
-- `swift build` / `swift test` 直接可用（Xcode 工具链）；
-- 首次拉取后复跑全量测试并在 HANDOFFS Gate 1 完成消费确认（OD-11）；
-- Xcode workspace / App target 装配在 B3/B4 集成 PR 中进行（OD-01），iOS 26+ 由 App target 固定。
+- macOS 26.6.2（25G83），Apple Silicon；
+- Xcode 26.6（17F113），Swift 6.3.3；
+- iPhoneOS 26.5 与 iPhoneSimulator 26.5 SDK 已安装；
+- `swift test`：276 executed / 0 failures / 5 skipped；`swift build -c release` 成功；
+- `ScenClock.xcodeproj` / `ScenClock.xcworkspace` / shared scheme 已创建，iPhoneSimulator 26.5
+  Debug 与 Release SDK-only build 成功；
+- 当前无 iOS 26 Simulator runtime、无签名 identity、无受信任目标 iPhone。SDK-only build
+  不能替代 Simulator run 或真机 AlarmKit 证据；
+- iOS 26+ 同时由 App target 与根 Package 的字符串平台版本固定，macOS 13 基线保持不变。
 
 ## 双端一致性约定
 
