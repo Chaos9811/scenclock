@@ -35,7 +35,7 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | iPhoneOS Release generic build | Pass | arm64 无签名 production build 成功；usage key 与中性 bundle ID 保持不变 |
 | 指定可启动 Simulator destination | Blocked / Not run | iPhone 17 Pro 已手动 boot，但 Codex XPC 无法附着；generic build 不描述为 App run |
 | `git diff --check` | Pass | 无 whitespace error（最终上传前再次执行） |
-| GitHub macOS CI | Pending | 新分支推送并创建 Draft PR 后，以精确最新 head Checks 为准，不在纯文档变更中追逐写死 run 编号 |
+| GitHub macOS CI | Pass（代码 head） | 真实 Adapter 代码 head 的 Build/Test 均成功；合并闸门始终以 PR 最新 head Checks 为准，run 链接记录在 PR/任务报告，不在纯文档变更中追逐写死编号 |
 
 ## App composition
 
