@@ -66,6 +66,13 @@ Apple 官方文档明确要求非空 `NSAlarmKitUsageDescription`，已加入最
 AppIntent 已通过 iPhoneSimulator 26.5 和 iPhoneOS 26.5 编译，但 App run、自定义声音成功路径及
 可靠性仍遵守 Stop Rule，不以 generic build 替代 Simulator/真机验证。
 
+A review [`5001652402`](https://github.com/Chaos9811/scenclock/pull/4#pullrequestreview-5001652402)
+已正式批准 MVP daily Snooze 固定 9 分钟。B 已将其记录为 ADR-0001 产品规则并新增精确配置测试；
+这不代表系统 Snooze 已在 Simulator/真机验证。真实 Adapter 已抽出框架中性、可注入的 AlarmKit
+client；新增 `ScenClockTests` iOS target 并加入 shared scheme，Testables 不再为空。11 个 Adapter
+合同测试源码已在 iPhoneSimulator/iPhoneOS 26.5 SDK typecheck；当前 Codex 会话因 Xcode manifest
+sandbox 与 CoreSimulator XPC 限制，XCTest 执行和当前 head 完整 App build 仍为 Blocked / Not run。
+
 ## 5. 验证要求
 
 独立集成 PR 至少必须提供：

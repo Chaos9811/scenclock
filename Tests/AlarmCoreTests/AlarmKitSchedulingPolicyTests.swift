@@ -3,6 +3,10 @@ import CoreDomain
 import XCTest
 
 final class AlarmKitSchedulingPolicyTests: XCTestCase {
+    func testApprovedDailySnoozeConfigurationIsExactlyNineMinutes() {
+        XCTAssertEqual(AlarmKitSchedulingPolicy.dailySnoozeDuration, 540)
+    }
+
     func testDailyModeSelectsOnlySnooze() {
         XCTAssertEqual(
             AlarmKitSchedulingPolicy.secondaryAction(for: .daily),

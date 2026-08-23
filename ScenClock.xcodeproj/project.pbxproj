@@ -13,6 +13,10 @@
 		B10000000000000000000004 /* CoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000002 /* CoreDomain */; };
 		B10000000000000000000005 /* LifecycleCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000003 /* LifecycleCore */; };
 		B10000000000000000000006 /* WakeFeature in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000004 /* WakeFeature */; };
+		B20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */; };
+		B20000000000000000000002 /* AlarmCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000001 /* AlarmCore */; };
+		B20000000000000000000003 /* CoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000002 /* CoreDomain */; };
+		B20000000000000000000004 /* TestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000005 /* TestSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +26,8 @@
 		F10000000000000000000004 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		F10000000000000000000005 /* LocalSigning.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LocalSigning.xcconfig.example; sourceTree = "<group>"; };
 		F10000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitSystemSchedulerContractTests.swift; sourceTree = "<group>"; };
+		F20000000000000000000002 /* ScenClockTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScenClockTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,6 +42,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		S20000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000002 /* AlarmCore in Frameworks */,
+				B20000000000000000000003 /* CoreDomain in Frameworks */,
+				B20000000000000000000004 /* TestSupport in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -43,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000004 /* App */,
+				A20000000000000000000004 /* Tests */,
 				A10000000000000000000005 /* Configuration */,
 				A10000000000000000000003 /* Products */,
 			);
@@ -52,6 +69,7 @@
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000003 /* ScenClock.app */,
+				F20000000000000000000002 /* ScenClockTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,6 +93,15 @@
 			);
 			name = Configuration;
 			path = Configuration;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000004 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */,
+			);
+			name = Tests;
+			path = Tests/AlarmCoreiOSTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -103,6 +130,28 @@
 			productReference = F10000000000000000000003 /* ScenClock.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A20000000000000000000010 /* ScenClockTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L20000000000000000000001 /* Build configuration list for PBXNativeTarget "ScenClockTests" */;
+			buildPhases = (
+				S20000000000000000000001 /* Sources */,
+				S20000000000000000000002 /* Frameworks */,
+				S20000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScenClockTests;
+			packageProductDependencies = (
+				D10000000000000000000001 /* AlarmCore */,
+				D10000000000000000000002 /* CoreDomain */,
+				D10000000000000000000005 /* TestSupport */,
+			);
+			productName = ScenClockTests;
+			productReference = F20000000000000000000002 /* ScenClockTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -114,6 +163,9 @@
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
 					A10000000000000000000010 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A20000000000000000000010 = {
 						CreatedOnToolsVersion = 26.6;
 					};
 				};
@@ -136,12 +188,20 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000010 /* ScenClock */,
+				A20000000000000000000010 /* ScenClockTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		S10000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S20000000000000000000003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -157,6 +217,14 @@
 			files = (
 				B10000000000000000000001 /* AppContainer.swift in Sources */,
 				B10000000000000000000002 /* ScenClockApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S20000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,6 +298,33 @@
 			};
 			name = Release;
 		};
+		C20000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000004 /* Base.xcconfig */;
+			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C20000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000004 /* Base.xcconfig */;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -247,6 +342,15 @@
 			buildConfigurations = (
 				C10000000000000000000003 /* Debug */,
 				C10000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L20000000000000000000001 /* Build configuration list for PBXNativeTarget "ScenClockTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C20000000000000000000001 /* Debug */,
+				C20000000000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -280,6 +384,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = P10000000000000000000001 /* XCLocalSwiftPackageReference "." */;
 			productName = WakeFeature;
+		};
+		D10000000000000000000005 /* TestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = TestSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -8,6 +8,10 @@
 
 `AlarmKitSystemScheduler` 是唯一导入 AlarmKit/AppIntents 的生产文件，负责授权、固定时间排程、
 UUID 转换、取消幂等、系统查询以及 daily Snooze / important-day Open App 单一系统次操作。
+Adapter 内新增框架中性的可注入 `AlarmKitClient` 边界；iOS `ScenClockTests` target 通过 recording
+client 复用同一 `AlarmSystemScheduling` 语义，且测试代码不导入 AlarmKit/AppIntents。
+daily Snooze 的 9 分钟是 A review `5001652402` / ADR-0001 已接受的产品规则，不是私有默认值；
+Simulator/真机的倒计时与再次响铃行为仍为 Not run。
 `AlarmPlanCoordinator` 在正式确认取得权限后先 reconcile，再决定返回既有 Receipt 或创建系统闹钟；
 本地/系统不一致时阻止盲目排程。Simulator/真机阻塞见
 `Docs/Spike/AlarmKitCapability.md`。

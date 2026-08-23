@@ -5,8 +5,8 @@
 
 | # | 事项 | 影响范围 | 当前处理 | 责任方 / 解除条件 |
 |---|------|----------|----------|--------------------|
-| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | 2026-08-22：CR-003 已由 A review `5000111385` 批准最小边界；Xcode 26.6、iPhoneOS/Simulator 26.5 SDK 已安装；独立分支已创建 App target/project/workspace/shared scheme，Debug/Release SDK-only build 成功。可启动 Simulator runtime、签名和真机仍缺失 | 独立 Draft PR CI 全绿；在正常 Xcode 会话复核 workspace、安装/启动 iOS 26 Simulator、连接受信任真机并补证据 |
-| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 2026-08-22 已从真实 iPhoneOS26.5 SDK 读取 AlarmKit interface 并记录授权/排程/取消/停止/查询、单一次操作、声音和 AppIntent 声明；Apple 官方确认 `NSAlarmKitUsageDescription`。因 Simulator 尚不可启动且无真机，按 Stop Rule 暂不实现真实 Adapter | 启动 iOS 26 Simulator 后实现/编译合同 Adapter；再以真机完成授权、ID、响铃、取消、停止、声音回退和恢复矩阵 |
+| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | CR-003 已由 A review `5000111385` 批准；Xcode 26.6、iPhoneOS/Simulator 26.5 SDK 与 iOS 26.5 runtime 已安装，App/project/shared scheme 和非空 iOS test target 已创建。当前 Codex 会话无法连接 CoreSimulator/CoreDevice XPC，且本地 Package manifest 的 xcodebuild 被外层 sandbox 拒绝；当前 head 不能声称 App build/run | 最新 Draft PR CI 全绿；在正常 Xcode 会话执行 list/build/test/install/launch，并连接受信任真机补证据 |
+| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 已从 iPhoneOS26.5 SDK 核对 API 并实现真实 Adapter；新增框架中性 AlarmKit client 与 11 个 iOS contract tests，Simulator/iPhoneOS SDK typecheck 通过。A review `5001652402` 已批准 daily Snooze = 9 分钟；系统 Snooze、响铃、Stop、声音与恢复仍 Not run | 在可用 Simulator/真机运行 iOS target；完成授权、真实 ID、响铃、取消、停止、9 分钟 Snooze、声音回退和恢复矩阵 |
 | OD-03 | Wake Check 第二闹钟机制未通过真机验证 | ADR-0002、Configuration flag | feature flag 默认关闭；Receipt.wakeCheck 报告 behindFeatureFlagDisabled | B1 验证后由产品批准开启 |
 | OD-04 | Liquid Glass / iOS 26 UI API 可用性未验证 | DesignSystem、MotionScenes（B）与 Tomorrow/Confirmation（A）的视觉实现 | 骨架只依赖 SwiftUI 通用 API；具体 Glass API 使用待真机/SDK 文档核对后增量引入 | 各自 Owner 在实现 PR 中附 SDK 证据 |
 | OD-05 | “前一晚自动准备”的后台刷新能力是 best-effort | PlanRefreshCoordinator（A） | 不得把 best-effort 描述为可靠；刷新失败不影响已排程闹钟 | A1/A3 阶段给出刷新策略 ADR |

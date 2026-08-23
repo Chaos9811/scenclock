@@ -116,9 +116,15 @@
     仓库不猜测。当前没有签名 identity 或受信任真机。
   - iOS 26.5 runtime 已安装，用户手动启动 iPhone 17 Pro；真实 `AlarmKitSystemScheduler` 已完成
     iPhoneSimulator/iPhoneOS SDK 编译并接入 App，只有该文件导入 AlarmKit/AppIntents。
-  - Codex 会话仍无法附着 CoreSimulator XPC；Simulator App run、真机证据与 A 的
-    EventKit/WeatherKit Adapter 仍未完成，Gate 5 未通过。
-  - AlarmKit Stop Intent 缺少冻结的领域协调入口；B 已提交 CR-004，批准前不绕过协调器实现。
+  - A review `5001652402` 正式批准 daily Snooze 固定 9 分钟；B 已引用 ADR-0001 并增加纯 Swift
+    配置测试。iOS Adapter 现通过框架中性 client 注入测试，`ScenClockTests` target 已加入 shared
+    scheme（11 个 Adapter contract cases 已在 iPhoneSimulator/iPhoneOS 26.5 SDK typecheck）。
+  - A 同一 review 对 PR #4 Request changes；CR-004 已补 Stop inbox、稳定 event/command ID、
+    MainAlarmID→WakeSessionID、启动/前台 drain/retry、幂等和系统 Stop 独立语义，但仍为 Proposed，
+    A 再次批准前不修改 Contracts/Schema、不实现自定义 Stop Intent。
+  - Codex 会话仍无法附着 CoreSimulator/CoreDevice XPC，本次 xcodebuild 又被本地 Package manifest
+    sandbox 阻塞；Simulator App/test 实际运行、当前 head 完整 App build 与真机证据均未完成。
+  - A 的 Draft PR #5 尚未合入且当前处于 Request changes；CR-005 未获 B Approve。Gate 5 未通过。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

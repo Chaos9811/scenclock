@@ -7,6 +7,41 @@ import CoreDomain
 import Foundation
 import SwiftUI
 
+/// Framework-neutral authorization values used by the injectable AlarmKit client boundary.
+enum AlarmKitClientAuthorizationState: Equatable, Sendable {
+    case notDetermined
+    case denied
+    case authorized
+    case unknown
+}
+
+/// Framework-neutral sound request. AlarmKit's AlertSound never crosses this file.
+enum AlarmKitClientSound: Equatable, Sendable {
+    case systemDefault
+    case named(String)
+}
+
+/// Everything the live AlarmKit client needs to create one fixed-date main alarm.
+struct AlarmKitClientScheduleRequest: Equatable, Sendable {
+    let requestedID: UUID
+    let alarmPlanID: String
+    let ringMode: RingMode
+    let wakeAt: Date
+    let reasonSummary: String
+    let secondaryAction: AlarmKitSecondaryActionPolicy
+    let sound: AlarmKitClientSound
+}
+
+/// Injectable system boundary. Tests exercise the real Adapter against a recording client without
+/// importing or leaking AlarmKit/AppIntents types.
+protocol AlarmKitClient: Sendable {
+    func authorizationState() async -> AlarmKitClientAuthorizationState
+    func requestAuthorization() async throws -> AlarmKitClientAuthorizationState
+    func schedule(_ request: AlarmKitClientScheduleRequest) async throws -> UUID
+    func cancel(id: UUID) async throws
+    func scheduledIDs() async throws -> Set<UUID>
+}
+
 @available(iOS 26.0, *)
 private struct SituationAlarmMetadata: AlarmMetadata {
     let alarmPlanID: String
@@ -42,62 +77,68 @@ private struct OpenSituationAlarmIntent: LiveActivityIntent {
 /// AlarmKit values are converted to frozen domain values before returning.
 @available(iOS 26.0, *)
 public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
-    private let manager: AlarmManager
+    private let client: any AlarmKitClient
     private let soundCatalog: AlarmSoundCatalog
 
     /// No custom sound resources are declared until their file format and device behavior are
     /// verified. Custom presets therefore safely resolve to AlarmKit's system default today.
     public init() {
-        manager = .shared
+        client = LiveAlarmKitClient()
         soundCatalog = AlarmSoundCatalog(
             inspector: SetBasedSoundResourceInspector(availableIdentifiers: [])
         )
     }
 
+    /// iOS contract-test entry. It remains internal so App code cannot replace the live boundary.
+    init(
+        client: any AlarmKitClient,
+        availableSoundIdentifiers: Set<String> = []
+    ) {
+        self.client = client
+        soundCatalog = AlarmSoundCatalog(
+            inspector: SetBasedSoundResourceInspector(
+                availableIdentifiers: availableSoundIdentifiers
+            )
+        )
+    }
+
     public func authorizationState() async -> AlarmSystemAuthorizationState {
-        Self.mapAuthorization(manager.authorizationState)
+        Self.mapAuthorization(await client.authorizationState())
     }
 
     public func requestAuthorization() async throws -> AlarmSystemAuthorizationState {
         do {
-            return Self.mapAuthorization(try await manager.requestAuthorization())
+            return Self.mapAuthorization(try await client.requestAuthorization())
         } catch {
             throw AppError.alarmPermissionDenied
         }
     }
 
     public func scheduleMainAlarm(for plan: AlarmPlan) async throws -> SystemScheduledAlarm {
-        guard manager.authorizationState == .authorized else {
+        guard await client.authorizationState() == .authorized else {
             throw AppError.alarmPermissionDenied
         }
 
         let requestedID = UUID()
         let soundResolution = soundCatalog.resolve(plan.soundPreset)
-        let sound: AlertConfiguration.AlertSound = soundResolution.resource.map {
+        let sound: AlarmKitClientSound = soundResolution.resource.map {
             .named($0.resourceIdentifier)
-        } ?? .default
-
-        let metadata = SituationAlarmMetadata(
+        } ?? .systemDefault
+        let request = AlarmKitClientScheduleRequest(
+            requestedID: requestedID,
             alarmPlanID: plan.id.rawValue,
-            ringMode: plan.ringMode.rawValue
-        )
-        let presentation = makePresentation(for: plan)
-        let attributes = AlarmAttributes(
-            presentation: presentation,
-            metadata: metadata,
-            tintColor: .orange
-        )
-        let configuration = makeConfiguration(
-            for: plan,
-            attributes: attributes,
+            ringMode: plan.ringMode,
+            wakeAt: plan.wakeAt,
+            reasonSummary: plan.reasonSummary,
+            secondaryAction: AlarmKitSchedulingPolicy.secondaryAction(for: plan.ringMode),
             sound: sound
         )
 
         do {
-            let alarm = try await manager.schedule(id: requestedID, configuration: configuration)
-            guard alarm.id == requestedID,
-                  let mainAlarmID = MainAlarmID(rawValue: alarm.id.uuidString) else {
-                try? manager.cancel(id: alarm.id)
+            let actualID = try await client.schedule(request)
+            guard actualID == requestedID,
+                  let mainAlarmID = MainAlarmID(rawValue: actualID.uuidString) else {
+                try? await client.cancel(id: actualID)
                 throw AppError.alarmSystemMismatch
             }
             return SystemScheduledAlarm(
@@ -117,14 +158,14 @@ public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
         }
 
         do {
-            let current = try manager.alarms
-            guard current.contains(where: { $0.id == systemID }) else { return }
+            let current = try await client.scheduledIDs()
+            guard current.contains(systemID) else { return }
             do {
-                try manager.cancel(id: systemID)
+                try await client.cancel(id: systemID)
             } catch {
                 // Cancellation is idempotent: a concurrent disappearance is success.
-                let remaining = try manager.alarms
-                guard remaining.contains(where: { $0.id == systemID }) else { return }
+                let remaining = try await client.scheduledIDs()
+                guard remaining.contains(systemID) else { return }
                 throw AppError.alarmSystemMismatch
             }
         } catch let error as AppError {
@@ -136,18 +177,92 @@ public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
 
     public func scheduledMainAlarmIDs() async throws -> Set<MainAlarmID> {
         do {
-            return Set(try manager.alarms.compactMap { MainAlarmID(rawValue: $0.id.uuidString) })
+            return Set(try await client.scheduledIDs().compactMap {
+                MainAlarmID(rawValue: $0.uuidString)
+            })
         } catch {
             throw AppError.alarmSystemMismatch
         }
     }
 
-    private func makePresentation(for plan: AlarmPlan) -> AlarmPresentation {
-        let title = LocalizedStringResource(stringLiteral: plan.reasonSummary)
+    private static func mapAuthorization(
+        _ state: AlarmKitClientAuthorizationState
+    ) -> AlarmSystemAuthorizationState {
+        switch state {
+        case .notDetermined:
+            return .notDetermined
+        case .denied:
+            return .denied
+        case .authorized:
+            return .authorized
+        case .unknown:
+            return .unsupported
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+private actor LiveAlarmKitClient: AlarmKitClient {
+    private let manager: AlarmManager
+
+    init(manager: AlarmManager = .shared) {
+        self.manager = manager
+    }
+
+    func authorizationState() async -> AlarmKitClientAuthorizationState {
+        Self.mapAuthorization(manager.authorizationState)
+    }
+
+    func requestAuthorization() async throws -> AlarmKitClientAuthorizationState {
+        Self.mapAuthorization(try await manager.requestAuthorization())
+    }
+
+    func schedule(_ request: AlarmKitClientScheduleRequest) async throws -> UUID {
+        let metadata = SituationAlarmMetadata(
+            alarmPlanID: request.alarmPlanID,
+            ringMode: request.ringMode.rawValue
+        )
+        let attributes = AlarmAttributes(
+            presentation: Self.makePresentation(for: request),
+            metadata: metadata,
+            tintColor: .orange
+        )
+        let sound: AlertConfiguration.AlertSound
+        switch request.sound {
+        case .systemDefault:
+            sound = .default
+        case .named(let identifier):
+            sound = .named(identifier)
+        }
+
+        let configuration = Self.makeConfiguration(
+            for: request,
+            attributes: attributes,
+            sound: sound
+        )
+        let alarm = try await manager.schedule(
+            id: request.requestedID,
+            configuration: configuration
+        )
+        return alarm.id
+    }
+
+    func cancel(id: UUID) async throws {
+        try manager.cancel(id: id)
+    }
+
+    func scheduledIDs() async throws -> Set<UUID> {
+        Set(try manager.alarms.map(\.id))
+    }
+
+    private static func makePresentation(
+        for request: AlarmKitClientScheduleRequest
+    ) -> AlarmPresentation {
+        let title = LocalizedStringResource(stringLiteral: request.reasonSummary)
         let secondary: AlarmButton
         let behavior: AlarmPresentation.Alert.SecondaryButtonBehavior
 
-        switch AlarmKitSchedulingPolicy.secondaryAction(for: plan.ringMode) {
+        switch request.secondaryAction {
         case .snooze:
             secondary = AlarmButton(
                 text: "稍后提醒",
@@ -186,24 +301,29 @@ public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
         return AlarmPresentation(alert: alert)
     }
 
-    private func makeConfiguration(
-        for plan: AlarmPlan,
+    private static func makeConfiguration(
+        for request: AlarmKitClientScheduleRequest,
         attributes: AlarmAttributes<SituationAlarmMetadata>,
         sound: AlertConfiguration.AlertSound
     ) -> AlarmManager.AlarmConfiguration<SituationAlarmMetadata> {
-        switch AlarmKitSchedulingPolicy.secondaryAction(for: plan.ringMode) {
+        switch request.secondaryAction {
         case .snooze(let duration):
             return AlarmManager.AlarmConfiguration(
-                countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: duration),
-                schedule: .fixed(plan.wakeAt),
+                countdownDuration: Alarm.CountdownDuration(
+                    preAlert: nil,
+                    postAlert: duration
+                ),
+                schedule: .fixed(request.wakeAt),
                 attributes: attributes,
                 sound: sound
             )
         case .openApp:
             return AlarmManager.AlarmConfiguration(
-                schedule: .fixed(plan.wakeAt),
+                schedule: .fixed(request.wakeAt),
                 attributes: attributes,
-                secondaryIntent: OpenSituationAlarmIntent(alarmPlanID: plan.id.rawValue),
+                secondaryIntent: OpenSituationAlarmIntent(
+                    alarmPlanID: request.alarmPlanID
+                ),
                 sound: sound
             )
         }
@@ -211,7 +331,7 @@ public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
 
     private static func mapAuthorization(
         _ state: AlarmManager.AuthorizationState
-    ) -> AlarmSystemAuthorizationState {
+    ) -> AlarmKitClientAuthorizationState {
         switch state {
         case .notDetermined:
             return .notDetermined
@@ -220,7 +340,7 @@ public actor AlarmKitSystemScheduler: AlarmSystemScheduling {
         case .authorized:
             return .authorized
         @unknown default:
-            return .unsupported
+            return .unknown
         }
     }
 }

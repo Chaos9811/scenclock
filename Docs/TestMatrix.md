@@ -26,16 +26,17 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 
 | 场景 | 状态 | 证据/备注 |
 |---|---|---|
-| `swift test --disable-sandbox` | Pass | Xcode 26.6 工具链：278 executed / 0 failures / 5 skipped |
+| `swift test --disable-sandbox` | Pass | Xcode 26.6 工具链：279 executed / 0 failures / 5 skipped；新增 9 分钟配置测试 |
 | `swift build -c release` | Pass | Xcode 26.6 工具链，Build complete |
 | Package iOS 平台 | Pass | `Package.swift` = iOS 26.0 + macOS 13；本地 products 被 App target 成功消费 |
-| project / shared scheme | Pass | `xcodebuild -list -project ScenClock.xcodeproj` 列出 ScenClock target/scheme 与全部 package schemes |
+| project / shared scheme | Partial / current command Blocked | project.pbxproj lint 通过；shared scheme 已含 `ScenClockTests` 且 Testables 非空。当前 Codex 会话的 `xcodebuild -list` 在本地 Package manifest 解析时被 `sandbox-exec: sandbox_apply: Operation not permitted` 阻塞，不能把旧 head 的 list 结果当成新 target 已验证 |
 | workspace 文件 | Blocked（当前会话） | XML lint 通过；当前沙箱中的 `xcodebuild -workspace` 无法识别 bundle，需在正常 Xcode 会话复核 |
-| iPhoneSimulator Debug generic build | Pass | 双架构编译/链接成功；真实 AlarmKit Adapter/AppIntent 参与编译，未安装/启动 App |
-| iPhoneOS Release generic build | Pass | arm64 无签名 production build 成功；usage key 与中性 bundle ID 保持不变 |
+| iOS AlarmKit Adapter 合同源码 | Pass（SDK typecheck）/ execution Not run | iPhoneSimulator 26.5 arm64 与 iPhoneOS 26.5 arm64 直接编译真实 Adapter；11 个 iOS contract test cases typecheck 成功，覆盖授权、ID、schedule/cancel/query、单一次操作与声音回退；XCTest 尚未运行 |
+| iPhoneSimulator Debug generic build | Prior head Pass / current head Blocked | 旧 head `bd8db66c…` 曾完成 generic build；本次 client/test-target head 的 xcodebuild 被 manifest sandbox 阻塞。未安装/启动 App |
+| iPhoneOS Release generic no-signing build | Prior head Pass / current head Blocked | 旧 head 有 arm64 无签名 build；本次实际命令在 Package 解析前被 sandbox 阻塞。iPhoneOS 26.5 arm64 直接编译 Adapter/测试源码成功，但不等于完整 App build |
 | 指定可启动 Simulator destination | Blocked / Not run | iPhone 17 Pro 已手动 boot，但 Codex XPC 无法附着；generic build 不描述为 App run |
 | `git diff --check` | Pass | 无 whitespace error（最终上传前再次执行） |
-| GitHub macOS CI | Pass（代码 head） | 真实 Adapter 代码 head 的 Build/Test 均成功；合并闸门始终以 PR 最新 head Checks 为准，run 链接记录在 PR/任务报告，不在纯文档变更中追逐写死编号 |
+| GitHub macOS CI | 以 PR 最新 head 为准 | run #22 只对应旧 head `bd8db66c…`；本次推送后必须以 PR Checks 的最新精确 head 全绿为合并闸门，run 链接记录在 PR/任务报告，不在纯文档变更中追逐写死编号 |
 
 ## App composition
 
@@ -83,7 +84,7 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | 前台、后台、强杀、重启恢复 | Blocked / Not run |
 | local/system 四种组合 reconcile | Blocked / Not run |
 | 静音、专注、低电量、时区变化 | Blocked / Not run |
-| daily Snooze / important-day Open App 二选一 | Blocked / Not run |
+| daily Snooze 9 分钟 / important-day Open App 二选一 | SDK contract Pass；系统行为 Blocked / Not run |
 | 自定义声音成功、缺失与 systemDefault 回退 | Blocked / Not run |
 | Wake Check 第二闹钟共存、取消、恢复 | Blocked / Not run |
 | 删除未来闹钟后的系统核对 | Blocked / Not run |
@@ -92,6 +93,9 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 
 - PR #3 已由 A Approve、CI run #17 全绿并合入 main；这只代表纯 Swift 安全子集合入。
 - CR-003 最小公共集成边界已由 A review `5000111385` 正式批准。
-- 本分支已完成真实 AlarmKit Adapter 的 SDK 编译与 App 安全装配；系统行为仍等待 Simulator/真机运行。
-- **Gate 5：Blocked / 未通过。** Simulator App run、签名/真机矩阵和 A 侧
-  EventKit/WeatherKit Adapter 仍未完成。
+- A review `5001652402` 已接受 daily Snooze = 9 分钟产品规则；配置/合同测试通过不等于真机 Snooze 已验证。
+- CR-004 已补可靠 Stop inbox/稳定 ID/drain/retry 语义但继续 Proposed，未实施 Contracts/Schema/Stop Intent。
+- 本分支已完成真实 AlarmKit Adapter 的可注入 client 与 iOS 测试 target；系统行为仍等待
+  Simulator/真机运行。A 的 Draft PR #5 当前为 Request changes，CR-005 未获 B Approve，也未合入 main。
+- **Gate 5：Blocked / 未通过。** 当前 head 的 xcodebuild、Simulator App run、签名/真机矩阵、
+  EventKit/WeatherKit/定位权限恢复与 Stop/WakeSession 真实闭环仍未完成。

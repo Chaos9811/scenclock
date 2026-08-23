@@ -9,7 +9,8 @@ enum AlarmKitSecondaryActionPolicy: Equatable, Sendable {
 }
 
 enum AlarmKitSchedulingPolicy {
-    /// MVP implementation default. AlarmKit requires a concrete post-alert countdown duration.
+    /// Accepted MVP product rule: daily Snooze is exactly nine minutes.
+    /// Source: PR #4 review 5001652402 / ADR-0001 (2026-08-23).
     static let dailySnoozeDuration: TimeInterval = 9 * 60
 
     static func secondaryAction(for ringMode: RingMode) -> AlarmKitSecondaryActionPolicy {

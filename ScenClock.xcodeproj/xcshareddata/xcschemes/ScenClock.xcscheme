@@ -21,6 +21,20 @@
                ReferencedContainer = "container:ScenClock.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A20000000000000000000010"
+               BuildableName = "ScenClockTests.xctest"
+               BlueprintName = "ScenClockTests"
+               ReferencedContainer = "container:ScenClock.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -28,8 +42,19 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
-      <Testables>
-      </Testables>
+         <Testables>
+            <TestableReference
+               skipped = "NO"
+               parallelizable = "YES">
+               <BuildableReference
+                  BuildableIdentifier = "primary"
+                  BlueprintIdentifier = "A20000000000000000000010"
+                  BuildableName = "ScenClockTests.xctest"
+                  BlueprintName = "ScenClockTests"
+                  ReferencedContainer = "container:ScenClock.xcodeproj">
+               </BuildableReference>
+            </TestableReference>
+         </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

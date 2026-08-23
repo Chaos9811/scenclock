@@ -22,16 +22,21 @@ swift build; swift test
 注意：MSVC 版本号目录（14.44.xxxxx）随 Build Tools 更新变化，以实际安装为准。
 已知无害警告：`.build/debug` 符号链接创建失败（Windows 权限，不影响构建结果）。
 
-## B 侧：macOS（已验证，2026-08-22）
+## B 侧：macOS（更新于 2026-08-23）
 
 - macOS 26.6.2（25G83），Apple Silicon；
 - Xcode 26.6（17F113），Swift 6.3.3；
 - iPhoneOS 26.5 与 iPhoneSimulator 26.5 SDK 已安装；
-- `swift test`：276 executed / 0 failures / 5 skipped；`swift build -c release` 成功；
+- `swift test --disable-sandbox`：279 executed / 0 failures / 5 skipped；
+  `swift build -c release --disable-sandbox` 成功；
 - `ScenClock.xcodeproj` / `ScenClock.xcworkspace` / shared scheme 已创建，iPhoneSimulator 26.5
-  Debug 与 Release SDK-only build 成功；
-- 当前无 iOS 26 Simulator runtime、无签名 identity、无受信任目标 iPhone。SDK-only build
-  不能替代 Simulator run 或真机 AlarmKit 证据；
+  旧 head 完成过 SDK-only build；本次新增 `ScenClockTests` iOS target 且 scheme Testables 非空；
+- iOS 26.5 runtime 已安装，用户已启动 iPhone 17 Pro；当前 Codex 会话仍无法连接
+  CoreSimulator/CoreDevice XPC，且 xcodebuild 的本地 Package manifest sandbox 被外层沙箱阻塞。
+  因此当前 head 的 xcodebuild/Test/安装/启动为 Blocked / Not run；
+- iPhoneSimulator/iPhoneOS 26.5 SDK 下已直接编译真实 AlarmKit Adapter，并 typecheck 11 个 iOS
+  contract tests；这不是完整 App build，也不替代 Simulator run 或真机 AlarmKit 证据；
+- 当前无已核对的签名 identity 或受信任目标 iPhone；
 - iOS 26+ 同时由 App target 与根 Package 的字符串平台版本固定，macOS 13 基线保持不变。
 
 ## 双端一致性约定
