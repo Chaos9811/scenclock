@@ -1,7 +1,7 @@
 # ADR-0004：严重天气映射与单动作建议
 
-- 状态：**Draft**（映射阈值待产品批准；WeatherKit 原始字段语义待 A3 真机验证）
-- 日期：2026-08-17
+- 状态：**Draft**（Gate 5 WeatherKit Adapter 外壳已实现；阈值与真机区域覆盖仍待验证）
+- 日期：2026-08-17；2026-08-23 Gate 5 更新
 
 ## 背景
 
@@ -25,6 +25,19 @@ apparentTemperature > uvIndex > wind；AGENTS.md §5.6 明确“不得把所有�
    域层不得反向解析出 WeatherKit 类型。
 5. 读取失败 / 超时 / 无授权 / 过期一律映射为 unavailable，
    不影响 AlarmPlan 与响铃可靠性（AppError.weather* 标记 mustNotCancelScheduledAlarm）。
+6. 固定城市使用 iOS 26 `MKGeocodingRequest`，不请求定位权限；仅当用户明确选择
+   `currentLocationOnDemand` 时，才请求 When-In-Use 并调用一次性 `requestLocation()`。
+   不启用后台定位，不保存坐标或轨迹。
+7. `WeatherKitProvider` 注入 `ClockProviding` 写入 fetchedAt；Live client 使用带起止时间的
+   `.hourly(startDate:endDate:)`，只输出领域 `HourWeatherSample`。
+
+Apple 官方依据：
+
+- [WeatherService](https://developer.apple.com/documentation/weatherkit/weatherservice)
+- [WeatherQuery hourly](https://developer.apple.com/documentation/weatherkit/weatherquery)
+- [HourWeather](https://developer.apple.com/documentation/weatherkit/hourweather)
+- [MKGeocodingRequest](https://developer.apple.com/documentation/mapkit/mkgeocodingrequest)
+- [Core Location 一次性位置](https://developer.apple.com/documentation/corelocation/cllocationmanager/requestlocation())
 
 ## 待验证
 

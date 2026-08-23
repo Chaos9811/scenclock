@@ -103,7 +103,7 @@
   - 每个适配器附真机/SDK 证据（不得凭记忆发明 API）。
 - 出口验收：适配器合同测试与 Fake 版本同套件通过；
   unavailable 路径不影响已排程闹钟（mustNotCancelScheduledAlarm 断言）。
-- 状态：**B 侧进行中且受阻（2026-08-22）**。
+- 状态：**A/B 均进行中，Gate 5 仍 Blocked（2026-08-23）**。
   - 已从 MacOSX26.5 SDK 的 iOSSupport 读取 AlarmKit 6.3.2 声明，确认授权、排程、取消、
     系统 ID/状态查询、单一 secondary action 与声音类型；见 `Docs/Spike/AlarmKitCapability.md`。
   - `AlarmPlanCoordinator` 已强化为正式确认取得权限后先 reconcile；stale Receipt、local/system
@@ -114,6 +114,14 @@
   - PR #3 只交付纯 Swift 安全子集；A 对精确最新 head 最终复审 Approve 且该 head CI 全绿后
     可以先合入 main，不等待 CR-003 后续集成 PR 的 Simulator/真机证据。PR #3 合入不代表
     Gate 5 通过；真实系统集成与设备证据仍由 CR-003 独立交付。
+  - B Draft PR #4 已实现 AlarmKit Adapter 并取得 iOS 26.5 generic build；A 在 head
+    `bd8db66c…` 提交 Request changes review `5001652402`，阻塞项为 CR-004 可靠 Stop 事件
+    inbox/幂等语义与 iOS Adapter 合同测试 target。A 同一 review 正式批准 daily Snooze = 9 分钟。
+  - A 分支 `feature/A-gate5-eventkit-weatherkit-001` 已实现 EventKit/WeatherKit 的框架中性
+    Provider、iOS 26 条件编译 Live client、错误边界和合同/生命周期集成测试；由于本机无 Xcode，
+    iOS 编译与系统行为仍 Not run。
+  - A 发起 CR-005，要求 B 的 App 集成 PR 装配两个 Provider、最小权限文案与 WeatherKit
+    capability；CR-005 获 B Approve 前不修改 App/Configuration。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 
