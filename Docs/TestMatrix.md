@@ -91,13 +91,13 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 
 | 场景 | 自动化状态 | 系统状态 | 说明 |
 |---|---|---|---|
-| EventKit Provider Full Access/来源/occurrence/错误合同 | Written / 待 CI | Not run | client fake 复用真实 Provider 外壳；Live client 仅 iOS 编译 |
-| EventKit change stream / source vanished | Written / 待 CI | Not run | 框架中性事件已覆盖；系统通知待 Simulator/真机 |
-| WeatherKit hourly 字段/条件码/错误合同 | Written / 待 CI | Not run | injected Clock；原生错误不越界 |
-| 固定城市 | Written / 待 CI | Not run | iOS 26 `MKGeocodingRequest`；不得弹位置权限 |
-| 当前定位 | Written / 待 CI | Not run | When-In-Use + 一次性 requestLocation；不后台运行/不保存轨迹 |
-| Provider → PlanRefresh 生命周期 | Written / 待 CI | Not run | 建议与天气进入唯一协调器；依赖图无 Alarm command |
+| EventKit Provider Full Access/来源/occurrence/错误合同 | Pass（7 tests） | Not run | client fake 复用真实 Provider 外壳；Live client 仅 iOS 编译 |
+| EventKit change stream / source vanished | Pass（含于 7 tests） | Not run | 框架中性事件已覆盖；系统通知待 Simulator/真机 |
+| WeatherKit hourly 字段/条件码/错误合同 | Pass（6 tests） | Not run | injected Clock；原生错误不越界 |
+| 固定城市 | Pass（边界/映射） | Not run | iOS 26 `MKGeocodingRequest`；不得弹位置权限 |
+| 当前定位 | Pass（偏好路由） | Not run | When-In-Use + 一次性 requestLocation；不后台运行/不保存轨迹 |
+| Provider → PlanRefresh 生命周期 | Pass（1 test） | Not run | 建议与天气进入唯一协调器；依赖图无 Alarm command |
 | Windows Swift build/test | Blocked | — | 当前桌面会话未检测到 Swift 可执行文件，不伪报执行 |
-| GitHub macOS SwiftPM CI | Pending | — | 推送 Draft PR 后以精确 head workflow 为准 |
+| GitHub macOS SwiftPM CI | Pass | — | run #23，adapter head `202bbddc…`：290 executed / 0 failures / 5 skipped；后续 head 仍须全绿 |
 | iOS 26 SDK typecheck/build | Blocked | Not run | 等待 B 在 CR-005 批准后的 Mac 集成验证 |
 | Simulator/真机 EventKit/WeatherKit | Blocked | Not run | 权限、区域可用性、变化通知、前后台与重启均待证据 |
