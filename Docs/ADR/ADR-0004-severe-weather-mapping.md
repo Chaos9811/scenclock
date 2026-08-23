@@ -25,9 +25,11 @@ apparentTemperature > uvIndex > wind；AGENTS.md §5.6 明确“不得把所有�
    域层不得反向解析出 WeatherKit 类型。
 5. 读取失败 / 超时 / 无授权 / 过期一律映射为 unavailable，
    不影响 AlarmPlan 与响铃可靠性（AppError.weather* 标记 mustNotCancelScheduledAlarm）。
-6. 固定城市使用 iOS 26 `MKGeocodingRequest`，不请求定位权限；仅当用户明确选择
-   `currentLocationOnDemand` 时，才请求 When-In-Use 并调用一次性 `requestLocation()`。
-   不启用后台定位，不保存坐标或轨迹。
+6. 固定城市使用 iOS 26 `MKGeocodingRequest`，不请求定位权限。`currentLocationOnDemand`
+   的首次 When-In-Use 请求必须由用户明确选择当前位置或权限修复动作调用独立权限入口；
+   App 启动、回前台和普通计划刷新不得弹首次权限框，`.notDetermined` 时按 `locationDenied`
+   安全隐藏建议。已授权后才允许普通刷新调用一次性 `requestLocation()`。不启用后台定位，
+   不保存坐标或轨迹。
 7. `WeatherKitProvider` 注入 `ClockProviding` 写入 fetchedAt；Live client 使用带起止时间的
    `.hourly(startDate:endDate:)`，只输出领域 `HourWeatherSample`。
 

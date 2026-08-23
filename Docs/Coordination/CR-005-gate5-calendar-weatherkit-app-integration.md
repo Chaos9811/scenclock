@@ -22,8 +22,10 @@ PR #4 完成自身阻塞并重新基于合入后的 A 分支时，由 B 在 App 
 2. App 启动只读取 `authorizationStatus()`，不得请求日历或位置权限；
 3. 日历 Full Access 只从正式确认/明确的权限修复动作调用
    `requestAuthorization()`；
-4. 仅当用户已选择 `currentLocationOnDemand` 且发生允许联网的计划刷新时，WeatherKit
-   Adapter 才请求 When-In-Use 的一次性位置；固定城市不得触发位置权限；
+4. `currentLocationOnDemand` 的首次 When-In-Use 请求只能来自用户明确选择当前位置或权限修复
+   动作，并调用 `WeatherKitProvider.requestCurrentLocationAuthorization()`；App 启动、回前台和
+   普通计划刷新不得隐式请求权限，状态仍为 `.notDetermined` 时返回 `locationDenied` 并隐藏天气建议；
+   已授权后的普通刷新才调用一次性 `requestLocation()`，固定城市始终不得触发位置权限；
 5. 生命周期保持 B 已冻结的顺序：Alarm reconcile 完成后，再调用 A 的 plan refresh；
 6. App 启动时调用一次 `startObservingCalendarChanges()`，Feature/UI 不直接监听 EventKit；
 7. `Info.plist` 增加非空 `NSCalendarsFullAccessUsageDescription` 与
@@ -41,7 +43,8 @@ PR #4 完成自身阻塞并重新基于合入后的 A 分支时，由 B 在 App 
 
 ## 4. 验证要求
 
-- A 侧跨平台合同与生命周期集成测试全绿；
+- A 侧跨平台合同与生命周期集成测试全绿，包括 App 启动 + 当前定位偏好不调用权限入口，
+  以及明确权限动作调用独立入口；
 - iOS 26 SDK 对两个 Live client 和 App target 编译成功；
 - Simulator：日历未决定/允许/拒绝、来源/事件读取、App 启动无权限弹窗、固定城市无定位弹窗；
 - 真机：日历变化/来源消失、WeatherKit 成功与不可用、当前位置允许/拒绝、前后台与重启；

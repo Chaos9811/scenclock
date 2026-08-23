@@ -32,6 +32,9 @@ struct WeatherKitHourRecord: Hashable, Sendable {
 }
 
 protocol WeatherKitClient: Sendable {
+    /// 只能由明确的用户权限动作调用；普通天气刷新不得隐式触发系统权限弹窗。
+    func requestCurrentLocationAuthorization() async throws
+
     func hourlyRecords(
         for preference: WeatherLocationPreference,
         from start: Date,
@@ -47,6 +50,22 @@ public struct WeatherKitProvider: WeatherProviding, Sendable {
     init(client: any WeatherKitClient, clock: any ClockProviding) {
         self.client = client
         self.clock = clock
+    }
+
+    /// 供设置页或权限修复动作显式调用。计划刷新只调用 hourlyForecast，不会经过此入口。
+    public func requestCurrentLocationAuthorization() async throws {
+        do {
+            try await client.requestCurrentLocationAuthorization()
+        } catch let error as AppError {
+            switch error {
+            case .locationDenied, .weatherUnavailable:
+                throw error
+            default:
+                throw AppError.weatherUnavailable
+            }
+        } catch {
+            throw AppError.weatherUnavailable
+        }
     }
 
     public func hourlyForecast(
@@ -131,7 +150,7 @@ import WeatherKit
 
 @available(iOS 26.0, *)
 extension WeatherKitProvider {
-    /// 生产装配入口。固定城市不请求定位权限；当前位置仅在对应偏好实际读取时请求一次。
+    /// 生产装配入口。固定城市不请求定位权限；当前位置首次授权只走显式权限入口。
     public init(clock: any ClockProviding) {
         self.init(client: LiveWeatherKitClient(), clock: clock)
     }
@@ -139,6 +158,10 @@ extension WeatherKitProvider {
 
 @available(iOS 26.0, *)
 private struct LiveWeatherKitClient: WeatherKitClient {
+    func requestCurrentLocationAuthorization() async throws {
+        _ = try await OneShotCurrentLocationResolver.location(requestAuthorizationIfNeeded: true)
+    }
+
     func hourlyRecords(
         for preference: WeatherLocationPreference,
         from start: Date,
@@ -166,7 +189,7 @@ private struct LiveWeatherKitClient: WeatherKitClient {
         case .fixedCity(let city):
             return try await FixedCityGeocoder.location(for: city)
         case .currentLocationOnDemand:
-            return try await OneShotCurrentLocationResolver.location()
+            return try await OneShotCurrentLocationResolver.location(requestAuthorizationIfNeeded: false)
         }
     }
 }
@@ -189,26 +212,32 @@ private enum FixedCityGeocoder {
 
 @available(iOS 26.0, *)
 @MainActor
-private final class OneShotCurrentLocationResolver: NSObject, CLLocationManagerDelegate {
+private final class OneShotCurrentLocationResolver: NSObject {
     private let manager: CLLocationManager
+    private let delegateProxy: CurrentLocationDelegateProxy
     private var continuation: CheckedContinuation<CLLocation, Error>?
+    private var requestAuthorizationIfNeeded = false
+    private var authorizationRequestInFlight = false
 
     override init() {
         self.manager = CLLocationManager()
+        self.delegateProxy = CurrentLocationDelegateProxy()
         super.init()
-        manager.delegate = self
+        delegateProxy.owner = self
+        manager.delegate = delegateProxy
         // 城市级天气不需要持续或导航级精度；不启用后台定位。
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
         manager.allowsBackgroundLocationUpdates = false
     }
 
-    static func location() async throws -> CLLocation {
+    static func location(requestAuthorizationIfNeeded: Bool) async throws -> CLLocation {
         let resolver = OneShotCurrentLocationResolver()
-        return try await resolver.resolve()
+        return try await resolver.resolve(requestAuthorizationIfNeeded: requestAuthorizationIfNeeded)
     }
 
-    private func resolve() async throws -> CLLocation {
+    private func resolve(requestAuthorizationIfNeeded: Bool) async throws -> CLLocation {
         guard continuation == nil else { throw AppError.weatherUnavailable }
+        self.requestAuthorizationIfNeeded = requestAuthorizationIfNeeded
         return try await withCheckedThrowingContinuation {
             (continuation: CheckedContinuation<CLLocation, Error>) in
             self.continuation = continuation
@@ -216,20 +245,20 @@ private final class OneShotCurrentLocationResolver: NSObject, CLLocationManagerD
         }
     }
 
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    fileprivate func authorizationDidChange() {
         guard continuation != nil else { return }
         continueAfterAuthorization(manager.authorizationStatus)
     }
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else {
+    fileprivate func didUpdateLocation(_ location: CLLocation?) {
+        guard let location else {
             finish(throwing: AppError.weatherUnavailable)
             return
         }
         finish(returning: location)
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    fileprivate func didFailToLocate() {
         finish(throwing: AppError.weatherUnavailable)
     }
 
@@ -238,7 +267,13 @@ private final class OneShotCurrentLocationResolver: NSObject, CLLocationManagerD
         case .authorizedAlways, .authorizedWhenInUse:
             manager.requestLocation()
         case .notDetermined:
-            manager.requestWhenInUseAuthorization()
+            if requestAuthorizationIfNeeded {
+                guard !authorizationRequestInFlight else { return }
+                authorizationRequestInFlight = true
+                manager.requestWhenInUseAuthorization()
+            } else {
+                finish(throwing: AppError.locationDenied)
+            }
         case .denied, .restricted:
             finish(throwing: AppError.locationDenied)
         @unknown default:
@@ -249,6 +284,7 @@ private final class OneShotCurrentLocationResolver: NSObject, CLLocationManagerD
     private func finish(returning location: CLLocation) {
         let pending = continuation
         continuation = nil
+        authorizationRequestInFlight = false
         manager.stopUpdatingLocation()
         pending?.resume(returning: location)
     }
@@ -256,8 +292,35 @@ private final class OneShotCurrentLocationResolver: NSObject, CLLocationManagerD
     private func finish(throwing error: Error) {
         let pending = continuation
         continuation = nil
+        authorizationRequestInFlight = false
         manager.stopUpdatingLocation()
         pending?.resume(throwing: error)
+    }
+}
+
+/// Core Location 的 delegate 回调不是 actor-isolated；代理只把值转交到 MainActor。
+/// CLLocationManager 和 continuation 始终由 OneShotCurrentLocationResolver 在主 actor 操作。
+@available(iOS 26.0, *)
+private final class CurrentLocationDelegateProxy: NSObject, CLLocationManagerDelegate {
+    weak var owner: OneShotCurrentLocationResolver?
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor [weak owner] in
+            owner?.authorizationDidChange()
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let location = locations.last
+        Task { @MainActor [weak owner] in
+            owner?.didUpdateLocation(location)
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor [weak owner] in
+            owner?.didFailToLocate()
+        }
     }
 }
 #endif
