@@ -1,6 +1,6 @@
 # Gate 5 Test Matrix — B Alarm/Wake
 
-最后更新：2026-08-24
+最后更新：2026-08-25
 
 最新 main：`2cd0b9168d80925939e398ab296e4a2609ee60a7`（PR #5 merge commit）
 
@@ -26,13 +26,13 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 
 | 场景 | 状态 | 证据/备注 |
 |---|---|---|
-| `swift test --disable-sandbox` | Pass | Xcode 26.6 工具链：314 executed / 0 failures / 5 skipped；包含 A 的 Provider/PlanRefresh 与 B 的 alarm/recovery/Stop inbox/幂等测试 |
+| `swift test --disable-sandbox` | Pass | Xcode 26.6 工具链：318 executed / 0 failures / 5 skipped；包含 A 的 Provider/PlanRefresh 与 B 的 alarm/recovery/Stop inbox/幂等测试 |
 | `swift build -c release` | Pass | Xcode 26.6 工具链，Build complete |
 | Package iOS 平台 | Pass | `Package.swift` = iOS 26.0 + macOS 13；本地 products 被 App target 成功消费 |
 | project / shared scheme | Pass（结构/build） | `project.pbxproj` lint 与 `xcodebuild -list -project ScenClock.xcodeproj` 通过；shared scheme 的 `ScenClockTests` Testables 非空 |
-| iOS XCTest target | Test build Pass / execution Not run | 11 个 AlarmKit Adapter + 7 个 AppContainer integration cases 已由本次 `build-for-testing` 编译并链接；指定 iPhone 17 Pro / iOS 26.5 的 `test-without-building` 因 CoreSimulator XPC 无可用 destination 退出 70，实际 executed = 0 |
+| iOS XCTest target | Test build Pass / execution Not run | 11 个 AlarmKit Adapter + 8 个 AppContainer integration cases 已由本次 `build-for-testing` 编译并链接；指定 iPhone 17 Pro / iOS 26.5 的 `test-without-building` 因 CoreSimulator XPC 无可用 destination 退出 70，实际 executed = 0 |
 | iOS AlarmKit Adapter 合同源码 | Pass（SDK build）/ execution Not run | iPhoneSimulator 26.5 arm64 与 iPhoneOS 26.5 arm64 编译真实 Adapter；11 个 contract cases 覆盖授权、ID、schedule/cancel/query、单一次操作与声音回退；XCTest 尚未运行 |
-| CR-006 Stop inbox 聚焦测试 | Pass（18 tests） | store 8 + coordinator/deletion 8 + WakeSession resolver 2；覆盖 v0/v1、非法版本/状态 fail closed、稳定 ID、唯一/缺失/多义、重启/租约、幂等、系统 Stop 独立、统一删除保留/重试和最小隐私字段 |
+| CR-006 Stop inbox 聚焦测试 | Pass（22 tests） | store 8 + coordinator/deletion 10 + WakeSession resolver 4；新增 reconcile 不一致仍安全 drain 但不报告完成，以及 WakeSession 首次读/解码失败后同实例修复重试；继续覆盖 v0/v1、稳定 ID、唯一解析、重启/租约、幂等、删除和最小隐私字段 |
 | iPhoneSimulator Debug generic build | Pass / runtime Not run | CR-006 实现后的源码在 `generic/platform=iOS Simulator` 完成 Debug 双架构 build；generic build 不等于 Simulator 安装/启动 |
 | iPhoneOS Release generic no-signing build | Pass / device Not run | CR-006 实现后的源码在 `generic/platform=iOS` 完成 Release arm64、`CODE_SIGNING_ALLOWED=NO` build；未连接真机 |
 | 指定可启动 Simulator destination | Blocked / Not run | `simctl list/install/launch` 均因 CoreSimulatorService connection invalid / Connection refused 失败；App 未安装、未启动，generic build 不描述为 App run |
@@ -44,9 +44,9 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | 场景 | 状态 | 说明 |
 |---|---|---|
 | 最小 iOS 26+ App target/project/scheme | Pass（SDK build） | 中性开发 Bundle ID；无 Team ID/证书/密钥/真实账户配置 |
-| 生命周期顺序 | Pass（SwiftPM + iOS test build）/ iOS execution Not run | `ApplicationLifecycleCoordinator` 严格执行 alarm reconcile → Stop inbox drain → PlanRefresh；reconcile/drain 失败不阻塞计划刷新，但报告 alarm reconcile 未成功 |
+| 生命周期顺序 | Pass（SwiftPM + iOS test build）/ iOS execution Not run | `ApplicationLifecycleCoordinator` 严格执行 alarm reconcile → Stop inbox drain → PlanRefresh；不一致报告仍允许安全 drain，但最终 `alarmReconcileSucceeded = false`，且 PlanRefresh 继续执行 |
 | A PlanRefreshCoordinator 装配 | Pass（build）/ runtime Not run | `AppContainer` 复用真实 EventKit/WeatherKit Provider、A 的设置/偏好存储与唯一 PlanRefreshCoordinator；未复制 A 业务逻辑 |
-| 启动权限边界 | Tests built / runtime Not run | 7 个 iOS integration cases 覆盖冷启动请求计数为 0、显式日历/位置允许拒绝、固定城市 0 次定位请求、reconcile-first、监听单例及六类触发映射；因 CoreSimulator XPC 阻塞尚未执行 |
+| 启动权限边界 | Tests built / runtime Not run | 8 个 iOS integration cases 覆盖冷启动请求计数为 0、显式日历/位置允许拒绝、固定城市 0 次定位请求、reconcile-first、reconcile mismatch 最终失败、监听单例及六类触发映射；因 CoreSimulator XPC 阻塞尚未执行 |
 | 授权/偏好动作后刷新 | Test build Pass / execution Not run | A review `5007821573` 的 P2 已修复：日历授权、固定城市、当前位置成功后各 `.preferencesChanged` 一次；拒绝路径 0 次；`.userInitiated` / `.preferencesChanged` 不再被丢弃，App 依赖图没有 Alarm schedule/cancel 入口 |
 | Alarm/Wake 持久化 | Pass（安全子集） | 新增独立 `alarm-stop-inbox-v1.json`；既有 Alarm/Wake Snapshot 字段不变，未创建共享 SwiftData Schema |
 | 当前系统调度器 | Compiled / behavior Not run | iOS 装配 `AlarmKitSystemScheduler`；首次确认才请求权限；启动只 reconcile，不创建闹钟 |
@@ -107,6 +107,9 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
   Simulator/真机运行。
 - PR #5 已由 B review `5004680276` Approve，并合入 main `2cd0b916…`；CR-005 最小
   App/Configuration 集成边界已批准，正在 PR #4 实施。
+- A review `5010198579` 的 P1/P2 已在 B 分支修复并等待精确新 head CI/A 复核：reconcile mismatch
+  不再被 Stop drain completion 隐藏；WakeSession 首次读/解码失败不再缓存空快照，保留同 eventID/
+  commandID 的后续自愈重试。
 - **Gate 5：Blocked / 未通过。** Stop inbox 的纯 Swift安全子集已通过；iOS XCTest 实际执行、
   Simulator 安装/启动与权限行为、签名/真机矩阵和 Stop/WakeSession 真实系统闭环仍须取得证据。
 

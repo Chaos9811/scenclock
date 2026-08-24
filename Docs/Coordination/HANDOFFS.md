@@ -103,7 +103,7 @@
   - 每个适配器附真机/SDK 证据（不得凭记忆发明 API）。
 - 出口验收：适配器合同测试与 Fake 版本同套件通过；
   unavailable 路径不影响已排程闹钟（mustNotCancelScheduledAlarm 断言）。
-- 状态：**A/B 集成进行中，Gate 5 仍 Blocked（2026-08-24）**。
+- 状态：**A/B 集成进行中，Gate 5 仍 Blocked（2026-08-25）**。
   - PR #3 已获 A 最终 Approve、CI run #17 全绿并合入 main `10215c2f…`；该合并只交付
     纯 Swift 安全子集，不代表 Gate 5 通过。
   - 已安装 Xcode 26.6，并从 iPhoneOS/iPhoneSimulator 26.5 SDK 核对 AlarmKit 声明；真实
@@ -128,11 +128,15 @@
   - A review `5007821573` 的唯一 P2 已在 B 工作树修复：全部六类刷新触发不再静默丢弃，日历授权、
     固定城市和当前位置动作成功后进入唯一 PlanRefreshCoordinator；新增 iOS AppContainer 测试断言
     每次动作只刷新一次，且该路径没有 Alarm 排程/取消入口。等待新 head CI 与 A 复审。
+  - A review `5010198579` 的 P1/P2 已在 B 工作树修复：Stop drain completion 现在保留 reconcile
+    mismatch，仍先安全 drain、再让生命周期报告失败并继续 PlanRefresh；WakeSession JSON 首次读/解码
+    失败不再缓存空快照，同一 store 修复文件后可用稳定 eventID/commandID 自愈重试。等待新 head CI
+    与 A 严格只读复审。
   - Apple 官方 SDK/工程配置要求非空 `NSAlarmKitUsageDescription`、
     `NSCalendarsFullAccessUsageDescription`、`NSLocationWhenInUseUsageDescription`；不提交 Team ID、
     证书、profile、UDID 或账户信息，也不猜测未在当前 SDK/签名环境验证的 capability。
   - 合并后源码已通过 `xcodebuild -list`、iPhoneSimulator 26.5 Debug generic build、iPhoneOS
-    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；18 个 iOS tests 已进入
+    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；19 个 iOS tests 已进入
     scheme，但当前进程无法连接 CoreSimulator XPC，故实际执行、App 安装/启动和权限弹窗均
     **Not run**。AlarmKit 响铃、停止、Snooze、锁屏、自定义声音和恢复仍为真机 Not run。
 

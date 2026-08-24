@@ -26,7 +26,7 @@ struct AppContainerDependencies: Sendable {
     let refreshPlan: @Sendable (CoreDomain.PlanRefreshTrigger) async -> Void
     let startObservingCalendarChanges: @Sendable () async -> Void
     let reconcileAlarms: @Sendable () async throws -> AlarmReconciliationReport
-    let drainAlarmStopInbox: @Sendable (AlarmReconciliationReport) async throws -> Void
+    let drainAlarmStopInbox: @Sendable (AlarmReconciliationReport) async -> AlarmStopDrainReport
     let requestCurrentLocationAuthorization: @Sendable () async throws -> Void
     let saveWeatherLocationPreference: @Sendable (WeatherLocationPreference) async throws -> Void
 
@@ -110,8 +110,7 @@ struct AppContainerDependencies: Sendable {
                 try await alarmCoordinator.reconcile()
             },
             drainAlarmStopInbox: { reconciliation in
-                let report = await alarmStopRuntime.coordinator.drain(after: reconciliation)
-                guard report.isComplete else { throw AppError.alarmPersistenceFailed }
+                await alarmStopRuntime.coordinator.drain(after: reconciliation)
             },
             requestCurrentLocationAuthorization: {
                 try await weatherProvider.requestCurrentLocationAuthorization()
@@ -149,7 +148,10 @@ final class AppContainer: ObservableObject {
                 refreshPlan: resolved.refreshPlan,
                 reconcileAlarms: {
                     let reconciliation = try await resolved.reconcileAlarms()
-                    try await resolved.drainAlarmStopInbox(reconciliation)
+                    let drainReport = await resolved.drainAlarmStopInbox(reconciliation)
+                    guard drainReport.isComplete else {
+                        throw AppError.alarmPersistenceFailed
+                    }
                 }
             )
         )

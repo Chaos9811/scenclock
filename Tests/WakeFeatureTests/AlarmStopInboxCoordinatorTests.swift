@@ -236,6 +236,28 @@ final class AlarmStopInboxCoordinatorTests: XCTestCase {
         XCTAssertEqual(records.first?.stableErrorCode, nil)
     }
 
+    func testInconsistentReconciliationStillDrainsButNeverReportsComplete() async throws {
+        let inbox = InMemoryAlarmStopInboxStore()
+        _ = try await inbox.enqueue(event)
+        let built = subject(inbox: inbox)
+        let mismatch = AlarmReconciliationReport(
+            localAlarmIDsMissingFromSystem: [mainAlarmID],
+            systemAlarmIDsMissingLocally: [],
+            unresolvedRecoveryRecords: []
+        )
+
+        let report = await built.0.drain(after: mismatch)
+        let records = try await inbox.loadRecords()
+        let stopCount = await built.1.stopCount
+
+        XCTAssertFalse(report.reconciliationWasConsistent)
+        XCTAssertFalse(report.isComplete)
+        XCTAssertEqual(report.attemptedEventIDs, [eventID])
+        XCTAssertEqual(report.processedEventIDs, [eventID])
+        XCTAssertEqual(records.first?.state, .processed)
+        XCTAssertEqual(stopCount, 1, "A safe Stop drain still runs after reconcile reports mismatch")
+    }
+
     func testMissingOrAmbiguousResolutionNeedsAttentionWithoutCallingStop() async throws {
         let missingReceiptInbox = InMemoryAlarmStopInboxStore()
         _ = try await missingReceiptInbox.enqueue(event)
@@ -388,6 +410,60 @@ final class AlarmStopInboxCoordinatorTests: XCTestCase {
         XCTAssertEqual(restoredRecord.commandID, queued.commandID)
         XCTAssertEqual(restoredSession.state, .stoppedPendingCheck)
         XCTAssertNotNil(restoredSession.stoppedAt)
+    }
+
+    func testWakeSessionLookupFailureRetainsStableEventAndRecoversWithSameStore() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AlarmStopWakeLookupRetry-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let wakeFile = directory.appendingPathComponent("wake-session-runtime.json")
+        try Data("invalid-wake-session-json".utf8).write(to: wakeFile)
+        let wakeStore = JSONFileWakeSessionStore(fileURL: wakeFile)
+        let inbox = InMemoryAlarmStopInboxStore()
+        let queued = try await inbox.enqueue(event)
+        let wakeCoordinator = WakeSessionCoordinator(
+            store: wakeStore,
+            backupScheduler: UnsupportedWakeCheckAlarmScheduler(),
+            eventHandler: StopNoOpWakeEventHandler(),
+            clock: FixedClock(now),
+            configuration: .disabled
+        )
+        let coordinator = AlarmStopInboxCoordinator(
+            inbox: inbox,
+            receiptResolver: StopReceiptResolverStub(.unique(receipt)),
+            wakeSessionResolver: WakeSessionRuntimeResolver(store: wakeStore),
+            wakeSessionCoordinator: wakeCoordinator,
+            clock: FixedClock(now),
+            processingLease: 0
+        )
+
+        let failed = await coordinator.drain(after: reconciliation)
+        let pendingRecords = try await inbox.loadRecords()
+        let pending = try XCTUnwrap(pendingRecords.first)
+        XCTAssertEqual(failed.retryPendingEventIDs, [eventID])
+        XCTAssertEqual(pending.state, .pending)
+        XCTAssertEqual(pending.stableErrorCode, .wakeSessionLookupFailed)
+        XCTAssertEqual(pending.eventID, queued.eventID)
+        XCTAssertEqual(pending.commandID, queued.commandID)
+
+        let repairedSnapshot = try JSONEncoder().encode([
+            "sessions": [sessionID.rawValue: session()]
+        ])
+        try repairedSnapshot.write(to: wakeFile, options: .atomic)
+
+        let recovered = await coordinator.drain(after: reconciliation)
+        let processedRecords = try await inbox.loadRecords()
+        let processed = try XCTUnwrap(processedRecords.first)
+        let restoredSession = try await wakeStore.load(wakeSessionID: sessionID)
+        XCTAssertTrue(recovered.isComplete)
+        XCTAssertEqual(recovered.processedEventIDs, [eventID])
+        XCTAssertEqual(processed.state, .processed)
+        XCTAssertEqual(processed.attemptCount, 2)
+        XCTAssertEqual(processed.stableErrorCode, nil)
+        XCTAssertEqual(processed.eventID, queued.eventID)
+        XCTAssertEqual(processed.commandID, queued.commandID)
+        XCTAssertEqual(restoredSession?.state, .stoppedPendingCheck)
     }
 
     func testInboxFailureCannotCallWakeOrReportSuccessfulDrain() async throws {

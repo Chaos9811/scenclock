@@ -22,16 +22,17 @@ swift build; swift test
 注意：MSVC 版本号目录（14.44.xxxxx）随 Build Tools 更新变化，以实际安装为准。
 已知无害警告：`.build/debug` 符号链接创建失败（Windows 权限，不影响构建结果）。
 
-## B 侧：macOS（更新于 2026-08-24）
+## B 侧：macOS（更新于 2026-08-25）
 
 - macOS 26.6.2（25G83），Apple Silicon；
 - Xcode 26.6（17F113），Swift 6.3.3；
 - iPhoneOS 26.5 与 iPhoneSimulator 26.5 SDK 已安装；
-- `swift test --disable-sandbox`：314 executed / 0 failures / 5 skipped；
+- `swift test --disable-sandbox`：318 executed / 0 failures / 5 skipped；
   `swift build -c release --disable-sandbox` 成功；
 - `ScenClock.xcodeproj` / `ScenClock.xcworkspace` / shared scheme 已创建，iPhoneSimulator 26.5
   Debug generic build、iPhoneOS 26.5 Release arm64 无签名 build 与 `ScenClockTests`
   build-for-testing 均成功；CR-006 生命周期测试也参与编译，iOS target 且 scheme Testables 非空；
+  当前 11 个 AlarmKit Adapter 与 8 个 AppContainer integration tests 均已编译链接；
 - iOS 26.5 runtime 已安装且本机 metadata 存在 iPhone 17 Pro；当前 Codex 会话仍无法连接
   CoreSimulator/CoreDevice XPC。使用临时 `/tmp` module cache 后 xcodebuild 可编译，但指定 destination
   的 XCTest 退出 70，`simctl` list/install/launch 失败；实际 iOS executed = 0，App 未安装/未启动；

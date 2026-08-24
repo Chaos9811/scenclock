@@ -4,6 +4,7 @@ import AlarmCore
 import CoreDomain
 import Foundation
 import LifecycleCore
+import WakeFeature
 import XCTest
 
 private actor AppIntegrationCalendarProvider: CalendarProviding {
@@ -69,7 +70,12 @@ final class AppContainerIntegrationTests: XCTestCase {
     private func makeDependencies(
         calendar: AppIntegrationCalendarProvider,
         probe: AppIntegrationProbe,
-        observeCalendarChanges: Bool = false
+        observeCalendarChanges: Bool = false,
+        reconciliation: AlarmReconciliationReport = AlarmReconciliationReport(
+            localAlarmIDsMissingFromSystem: [],
+            systemAlarmIDsMissingLocally: [],
+            unresolvedRecoveryRecords: []
+        )
     ) -> AppContainerDependencies {
         AppContainerDependencies(
             calendarProvider: calendar,
@@ -87,14 +93,18 @@ final class AppContainerIntegrationTests: XCTestCase {
             },
             reconcileAlarms: {
                 await probe.append("reconcile")
-                return AlarmReconciliationReport(
-                    localAlarmIDsMissingFromSystem: [],
-                    systemAlarmIDsMissingLocally: [],
-                    unresolvedRecoveryRecords: []
-                )
+                return reconciliation
             },
-            drainAlarmStopInbox: { _ in
+            drainAlarmStopInbox: { reconciliation in
                 await probe.append("drainStopInbox")
+                return AlarmStopDrainReport(
+                    reconciliationWasConsistent: reconciliation.isConsistent,
+                    attemptedEventIDs: [],
+                    processedEventIDs: [],
+                    retryPendingEventIDs: [],
+                    needsAttentionEventIDs: [],
+                    inboxPersistenceFailed: false
+                )
             },
             requestCurrentLocationAuthorization: {
                 try await probe.requestLocationAuthorization()
@@ -126,6 +136,30 @@ final class AppContainerIntegrationTests: XCTestCase {
         XCTAssertEqual(calendarRequests, 0)
         XCTAssertEqual(locationRequests, 0)
         XCTAssertEqual(subject.calendarAuthorizationStatus, .notDetermined)
+    }
+
+    func testInconsistentReconciliationStillDrainsThenReportsFailureAndRefreshesPlan() async {
+        let calendar = AppIntegrationCalendarProvider(status: .fullAccess)
+        let probe = AppIntegrationProbe()
+        let mismatch = AlarmReconciliationReport(
+            localAlarmIDsMissingFromSystem: [MainAlarmID(rawValue: "missing-system-alarm")!],
+            systemAlarmIDsMissingLocally: [],
+            unresolvedRecoveryRecords: []
+        )
+        let subject = AppContainer(dependencies: makeDependencies(
+            calendar: calendar,
+            probe: probe,
+            reconciliation: mismatch
+        ))
+
+        await subject.handle(.launch)
+
+        let trace = await probe.trace
+        XCTAssertEqual(trace, ["reconcile", "drainStopInbox", "refresh:appLaunch", "observe"])
+        XCTAssertEqual(
+            subject.integrationState,
+            .completed(reconcileSucceeded: false, planRefreshAvailable: true)
+        )
     }
 
     func testExplicitCalendarAuthorizationCoversAllowedAndDenied() async {

@@ -28,7 +28,8 @@ public struct AlarmStopDrainReport: Hashable, Sendable {
     }
 
     public var isComplete: Bool {
-        retryPendingEventIDs.isEmpty
+        reconciliationWasConsistent
+            && retryPendingEventIDs.isEmpty
             && needsAttentionEventIDs.isEmpty
             && !inboxPersistenceFailed
     }
