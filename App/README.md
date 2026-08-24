@@ -14,6 +14,8 @@ Xcode App target 装配目录（AppContainer、路由、生命周期、系统入
     `PlanRefreshCoordinator.refresh(trigger:) -> PlanViewState`（LifecycleCore 实际入口，CR-001 正名）；
   - 启动/回前台只读取日历权限状态，首次日历或位置权限只来自明确按钮/设置修复动作；
   - App 启动只注册一次 `startObservingCalendarChanges()`，日历变化仍只进入计划刷新，不产生 Alarm 命令；
+  - CoreDomain 的六类刷新触发全部显式映射到唯一 `PlanRefreshCoordinator`；日历授权、固定城市和
+    当前位置设置成功后各刷新一次，拒绝或保存失败不伪造刷新成功；
   - App 层只做装配与路由，不复制计划算法或状态机；
   - 系统深链 / Intent 只提交领域命令；
   - WatchWakeBridge 与 WakeEventHandler 注入 NoOp（TestSupport）。

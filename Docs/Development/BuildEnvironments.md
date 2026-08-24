@@ -22,21 +22,23 @@ swift build; swift test
 注意：MSVC 版本号目录（14.44.xxxxx）随 Build Tools 更新变化，以实际安装为准。
 已知无害警告：`.build/debug` 符号链接创建失败（Windows 权限，不影响构建结果）。
 
-## B 侧：macOS（更新于 2026-08-23）
+## B 侧：macOS（更新于 2026-08-24）
 
 - macOS 26.6.2（25G83），Apple Silicon；
 - Xcode 26.6（17F113），Swift 6.3.3；
 - iPhoneOS 26.5 与 iPhoneSimulator 26.5 SDK 已安装；
-- `swift test --disable-sandbox`：279 executed / 0 failures / 5 skipped；
+- `swift test --disable-sandbox`：296 executed / 0 failures / 5 skipped；
   `swift build -c release --disable-sandbox` 成功；
 - `ScenClock.xcodeproj` / `ScenClock.xcworkspace` / shared scheme 已创建，iPhoneSimulator 26.5
-  旧 head 完成过 SDK-only build；本次新增 `ScenClockTests` iOS target 且 scheme Testables 非空；
-- iOS 26.5 runtime 已安装，用户已启动 iPhone 17 Pro；当前 Codex 会话仍无法连接
-  CoreSimulator/CoreDevice XPC，且 xcodebuild 的本地 Package manifest sandbox 被外层沙箱阻塞。
-  因此当前 head 的 xcodebuild/Test/安装/启动为 Blocked / Not run；
+  Debug generic build、iPhoneOS 26.5 Release arm64 无签名 build 与 `ScenClockTests`
+  build-for-testing 均成功；iOS target 且 scheme Testables 非空；
+- iOS 26.5 runtime 已安装且本机 metadata 存在 iPhone 17 Pro；当前 Codex 会话仍无法连接
+  CoreSimulator/CoreDevice XPC。使用临时 `/tmp` module cache 后 xcodebuild 可编译，但指定 destination
+  的 XCTest 退出 70，`simctl` list/install/launch 失败；实际 iOS executed = 0，App 未安装/未启动；
 - iPhoneSimulator/iPhoneOS 26.5 SDK 下已直接编译真实 AlarmKit Adapter，并 typecheck 11 个 iOS
   contract tests；这不是完整 App build，也不替代 Simulator run 或真机 AlarmKit 证据；
-- 当前无已核对的签名 identity 或受信任目标 iPhone；
+- 当前 0 signing identity；`devicectl` 因 CoreDeviceService 初始化超时无法报告受信任目标 iPhone，
+  USB 只读枚举也未发现目标设备；真机全部 Not run；
 - iOS 26+ 同时由 App target 与根 Package 的字符串平台版本固定，macOS 13 基线保持不变。
 
 ## 双端一致性约定

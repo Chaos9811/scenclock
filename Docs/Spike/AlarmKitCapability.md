@@ -18,9 +18,10 @@ AlarmKit Adapter 编译已验证；Simulator App 自动运行、签名和真机�
   `/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk`。
 - `xcodebuild -showsdks`：iOS 26.5 与 iOS Simulator 26.5 均可见。
 - 本机无有效代码签名 identity；未发现已连接且受信任的目标 iPhone。
-- 已安装 iOS 26.5 Simulator runtime（build `23F77`，约 19 GB）。用户在桌面会话启动了
-  iPhone 17 Pro；device metadata 记录 `lastBootedAt = 2026-08-22T16:47:54Z` 且无 shutdown 记录。
-- Codex 会话仍无法连接 CoreSimulator/CoreDevice XPC，因此不能用 `simctl` 枚举 destination、
+- 已安装 iOS 26.5 Simulator runtime（build `23F77`，约 19 GB），本机 metadata 存在
+  iPhone 17 Pro；历史 boot metadata 不作为本轮当前运行证据。
+- Codex 会话仍无法连接 CoreSimulator/CoreDevice XPC；本轮 `xcodebuild test` 指定 iPhone 17 Pro /
+  iOS 26.5 时退出 70，`simctl` list/install/launch 均失败，因此不能枚举可用 destination、
   安装 App、启动 App 或抓取 Simulator UI；不得把手动 boot 描述成 App run。
 
 ## Installed AlarmKit declaration evidence

@@ -29,6 +29,25 @@ struct AppContainerDependencies: Sendable {
     let requestCurrentLocationAuthorization: @Sendable () async throws -> Void
     let saveWeatherLocationPreference: @Sendable (WeatherLocationPreference) async throws -> Void
 
+    static func lifecycleTrigger(
+        for trigger: CoreDomain.PlanRefreshTrigger
+    ) -> LifecycleCore.PlanRefreshTrigger {
+        switch trigger {
+        case .onboardingCompleted:
+            return .onboardingCompleted
+        case .appLaunch:
+            return .appLaunch
+        case .foregroundReturn:
+            return .didBecomeActive
+        case .userInitiated:
+            return .userInitiated
+        case .calendarChanged:
+            return .calendarChanged(.storeDidChange)
+        case .preferencesChanged:
+            return .settingsChanged
+        }
+    }
+
     @MainActor
     static func live() -> AppContainerDependencies {
         let clock = AppSystemClock()
@@ -74,14 +93,9 @@ struct AppContainerDependencies: Sendable {
         return AppContainerDependencies(
             calendarProvider: calendarProvider,
             refreshPlan: { trigger in
-                switch trigger {
-                case .appLaunch:
-                    _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.appLaunch)
-                case .foregroundReturn:
-                    _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.didBecomeActive)
-                default:
-                    return
-                }
+                _ = await planRefreshCoordinator.refresh(
+                    trigger: AppContainerDependencies.lifecycleTrigger(for: trigger)
+                )
             },
             startObservingCalendarChanges: {
                 await planRefreshCoordinator.startObservingCalendarChanges()
@@ -155,6 +169,9 @@ final class AppContainer: ObservableObject {
             let status = try await dependencies.calendarProvider.requestAuthorization()
             calendarAuthorizationStatus = status
             calendarPermissionAction = status == .fullAccess ? .granted : .denied
+            if status == .fullAccess {
+                await dependencies.refreshPlan(.preferencesChanged)
+            }
         } catch {
             calendarAuthorizationStatus = await dependencies.calendarProvider.authorizationStatus()
             calendarPermissionAction = calendarAuthorizationStatus == .denied ? .denied : .unavailable
@@ -167,6 +184,7 @@ final class AppContainer: ObservableObject {
         do {
             try await dependencies.requestCurrentLocationAuthorization()
             locationPermissionAction = .granted
+            await dependencies.refreshPlan(.preferencesChanged)
         } catch let error as AppError where error == .locationDenied {
             locationPermissionAction = .denied
         } catch {
@@ -177,6 +195,7 @@ final class AppContainer: ObservableObject {
     /// Fixed-city selection persists only the descriptive preference and never requests location.
     func selectFixedCity(_ city: WeatherLocationPreference.FixedCity) async throws {
         try await dependencies.saveWeatherLocationPreference(.fixedCity(city))
+        await dependencies.refreshPlan(.preferencesChanged)
     }
 
     /// Choosing current location is an explicit settings action, so it may request When-In-Use once.
@@ -188,5 +207,10 @@ final class AppContainer: ObservableObject {
             return
         }
         await requestCurrentLocationAuthorization()
+    }
+
+    /// Explicit non-lifecycle refresh entry for onboarding, pull-to-refresh, calendar and settings routes.
+    func refreshPlan(trigger: CoreDomain.PlanRefreshTrigger) async {
+        await dependencies.refreshPlan(trigger)
     }
 }

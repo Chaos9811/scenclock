@@ -115,18 +115,23 @@
     `d73faeda…` 含 iOS 26+ target/project/workspace/shared scheme、AlarmKit Adapter、非空
     `ScenClockTests` target 和 11 个 Adapter contract cases。
   - CR-004 的最小 Stop inbox/稳定 ID/drain/retry/幂等与系统 Stop 独立边界由 A review
-    `5002834075` 批准，但尚未实施；本轮不修改 Contracts 或 Alarm/Wake 持久化 Schema。
+    `5002834075` 批准，但尚未实施。B 核对现有 Alarm/Wake snapshots 后确认完整实现必然新增
+    持久化 Schema，已提出 CR-006（Stop inbox v1、迁移、回滚、删除、重启恢复和隐私边界）；
+    A 批准前不实现、不修改 Contracts 或既有 Alarm/Wake Schema。
   - A 的 PR #5 已经 B review `5004680276` Approve 并合入 main `2cd0b916…`；其
     EventKit/WeatherKit Provider、合同测试和 PlanRefresh 集成测试现为新 main 的事实。
     B 已在 Xcode 26.6 / Swift 6.3.3 下完成两个 Live client 的 iPhoneSimulator/iPhoneOS 26.5
     Swift 6 条件编译复审。
   - CR-005 最小 App/Configuration 集成边界由 B review `5004680276` 正式批准；B 正在 PR #4
     装配真实 Provider、权限文案、reconcile-first 生命周期顺序和单次日历变化监听。
+  - A review `5007821573` 的唯一 P2 已在 B 工作树修复：全部六类刷新触发不再静默丢弃，日历授权、
+    固定城市和当前位置动作成功后进入唯一 PlanRefreshCoordinator；新增 iOS AppContainer 测试断言
+    每次动作只刷新一次，且该路径没有 Alarm 排程/取消入口。等待新 head CI 与 A 复审。
   - Apple 官方 SDK/工程配置要求非空 `NSAlarmKitUsageDescription`、
     `NSCalendarsFullAccessUsageDescription`、`NSLocationWhenInUseUsageDescription`；不提交 Team ID、
     证书、profile、UDID 或账户信息，也不猜测未在当前 SDK/签名环境验证的 capability。
   - 合并后源码已通过 `xcodebuild -list`、iPhoneSimulator 26.5 Debug generic build、iPhoneOS
-    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；16 个 iOS tests 已进入
+    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；18 个 iOS tests 已进入
     scheme，但当前进程无法连接 CoreSimulator XPC，故实际执行、App 安装/启动和权限弹窗均
     **Not run**。AlarmKit 响铃、停止、Snooze、锁屏、自定义声音和恢复仍为真机 Not run。
 

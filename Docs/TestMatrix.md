@@ -20,7 +20,7 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | AlarmKit declaration inspection | Pass（声明取证） | 读取真实 iPhoneOS26.5 SDK 的 335 行 AlarmKit interface；同时核对 AppIntents/ActivityKit 相关声明 |
 | usage-description | Pass（配置/产物） | `NSAlarmKitUsageDescription`、`NSCalendarsFullAccessUsageDescription`、`NSLocationWhenInUseUsageDescription` 均为非空；源码 plist 与 unsigned Debug/Release 产物已核对 |
 | entitlement / capability / signing | Blocked | 官方文档未列额外 AlarmKit entitlement，仓库不猜测；本机 0 signing identity、无受信任真机，实际 provisioning 未验证 |
-| Simulator runtime / device discovery | Partial Pass | iOS 26.5 build `23F77` 已安装；用户启动 iPhone 17 Pro，device metadata 有 boot 且无 shutdown；Codex XPC 仍不可访问，无法报告自动化 destination/UDID |
+| Simulator runtime / device discovery | Blocked | iOS 26.5 build `23F77` 已安装，本机 metadata 存在 iPhone 17 Pro；当前 Codex 进程的 CoreSimulatorService connection invalid / simdiskimaged 不响应，`simctl` 无法枚举或附着设备，不把历史 boot metadata 当作当前运行证据 |
 
 ## Automated verification
 
@@ -30,11 +30,11 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | `swift build -c release` | Pass | Xcode 26.6 工具链，Build complete |
 | Package iOS 平台 | Pass | `Package.swift` = iOS 26.0 + macOS 13；本地 products 被 App target 成功消费 |
 | project / shared scheme | Pass（结构/build） | `project.pbxproj` lint 与 `xcodebuild -list -project ScenClock.xcodeproj` 通过；shared scheme 的 `ScenClockTests` Testables 非空 |
-| iOS XCTest target | Test build Pass / execution Not run | 11 个 AlarmKit Adapter + 5 个 AppContainer integration cases 已由 `build-for-testing` 编译并链接；CoreSimulator XPC 不可达，实际 executed = 0 |
+| iOS XCTest target | Test build Pass / execution Not run | 11 个 AlarmKit Adapter + 7 个 AppContainer integration cases 已由 `build-for-testing` 编译并链接；指定 iPhone 17 Pro / iOS 26.5 的 `xcodebuild test` 因无可用 destination 退出 70，实际 executed = 0 |
 | iOS AlarmKit Adapter 合同源码 | Pass（SDK build）/ execution Not run | iPhoneSimulator 26.5 arm64 与 iPhoneOS 26.5 arm64 编译真实 Adapter；11 个 contract cases 覆盖授权、ID、schedule/cancel/query、单一次操作与声音回退；XCTest 尚未运行 |
 | iPhoneSimulator Debug generic build | Pass / runtime Not run | 精确合并后源码在 `generic/platform=iOS Simulator` 完成 Debug build；generic build 不等于 Simulator 安装/启动 |
 | iPhoneOS Release generic no-signing build | Pass / device Not run | 精确合并后源码在 `generic/platform=iOS` 完成 Release arm64、`CODE_SIGNING_ALLOWED=NO` build；未连接真机 |
-| 指定可启动 Simulator destination | Blocked / Not run | iPhone 17 Pro 已手动 boot，但 Codex XPC 无法附着；generic build 不描述为 App run |
+| 指定可启动 Simulator destination | Blocked / Not run | `simctl list/install/launch` 均因 CoreSimulatorService connection invalid / Connection refused 失败；App 未安装、未启动，generic build 不描述为 App run |
 | `git diff --check` | Pass | 无 whitespace error（最终上传前再次执行） |
 | GitHub macOS CI | 以 PR 最新 head 为准 | run #22 只对应旧 head `bd8db66c…`；本次推送后必须以 PR Checks 的最新精确 head 全绿为合并闸门，run 链接记录在 PR/任务报告，不在纯文档变更中追逐写死编号 |
 
@@ -45,7 +45,8 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 | 最小 iOS 26+ App target/project/scheme | Pass（SDK build） | 中性开发 Bundle ID；无 Team ID/证书/密钥/真实账户配置 |
 | 生命周期顺序 | Pass（既有测试 + 装配审查） | `ApplicationLifecycleCoordinator` 先 reconcile，再 PlanRefresh；reconcile 失败不阻塞 refresh |
 | A PlanRefreshCoordinator 装配 | Pass（build）/ runtime Not run | `AppContainer` 复用真实 EventKit/WeatherKit Provider、A 的设置/偏好存储与唯一 PlanRefreshCoordinator；未复制 A 业务逻辑 |
-| 启动权限边界 | Tests built / runtime Not run | 5 个 iOS integration cases 覆盖冷启动请求计数为 0、显式日历/位置允许拒绝、固定城市 0 次定位请求、reconcile-first 与监听单例；因 CoreSimulator XPC 阻塞尚未执行 |
+| 启动权限边界 | Tests built / runtime Not run | 7 个 iOS integration cases 覆盖冷启动请求计数为 0、显式日历/位置允许拒绝、固定城市 0 次定位请求、reconcile-first、监听单例及六类触发映射；因 CoreSimulator XPC 阻塞尚未执行 |
+| 授权/偏好动作后刷新 | Test build Pass / execution Not run | A review `5007821573` 的 P2 已修复：日历授权、固定城市、当前位置成功后各 `.preferencesChanged` 一次；拒绝路径 0 次；`.userInitiated` / `.preferencesChanged` 不再被丢弃，App 依赖图没有 Alarm schedule/cancel 入口 |
 | Alarm/Wake 持久化 | Pass（安全子集） | 继续 B 分域 JSON；未创建共享 SwiftData Schema |
 | 当前系统调度器 | Compiled / behavior Not run | iOS 装配 `AlarmKitSystemScheduler`；首次确认才请求权限；启动只 reconcile，不创建闹钟 |
 | Wake Check 第二闹钟 | Pass（flag 语义） | 默认关闭；真实第二闹钟未实现、未验证 |
@@ -96,11 +97,13 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 - CR-003 最小公共集成边界已由 A review `5000111385` 正式批准。
 - A review `5001652402` 已接受 daily Snooze = 9 分钟产品规则；配置/合同测试通过不等于真机 Snooze 已验证。
 - CR-004 最小协调边界已由 A review `5002834075` 批准，但仍未实施 Contracts/Schema/Stop Intent。
+- 现有 Alarm/Wake snapshots 无可靠 Stop inbox；CR-006 已 Proposed，覆盖独立 Schema v1、迁移、
+  回滚、唯一 Receipt/WakeSession 解析、删除和隐私。A 批准前 CR-004 保持 Not implemented。
 - 本分支已完成真实 AlarmKit Adapter 的可注入 client 与 iOS 测试 target；系统行为仍等待
   Simulator/真机运行。
 - PR #5 已由 B review `5004680276` Approve，并合入 main `2cd0b916…`；CR-005 最小
   App/Configuration 集成边界已批准，正在 PR #4 实施。
-- **Gate 5：Blocked / 未通过。** 合并后源码的 App/test build 已通过；iOS XCTest 实际执行、
+- **Gate 5：Blocked / 未通过。** P2 修复后的 App/test build 已通过；iOS XCTest 实际执行、
   Simulator 安装/启动与权限行为、签名/真机矩阵和 Stop/WakeSession 真实闭环仍须取得证据。
 
 ## Gate 5 A-side EventKit / WeatherKit（2026-08-24）

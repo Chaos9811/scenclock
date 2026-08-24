@@ -2,6 +2,7 @@
 @testable import ScenClock
 import CoreDomain
 import Foundation
+import LifecycleCore
 import XCTest
 
 private actor AppIntegrationCalendarProvider: CalendarProviding {
@@ -72,14 +73,7 @@ final class AppContainerIntegrationTests: XCTestCase {
         AppContainerDependencies(
             calendarProvider: calendar,
             refreshPlan: { trigger in
-                switch trigger {
-                case .appLaunch:
-                    await probe.append("refresh:launch")
-                case .foregroundReturn:
-                    await probe.append("refresh:foreground")
-                default:
-                    await probe.append("refresh:other")
-                }
+                await probe.append("refresh:\(trigger.rawValue)")
             },
             startObservingCalendarChanges: {
                 await probe.append("observe")
@@ -115,7 +109,7 @@ final class AppContainerIntegrationTests: XCTestCase {
         let locationRequests = await probe.locationAuthorizationCount
         XCTAssertEqual(
             trace,
-            ["reconcile", "refresh:launch", "observe", "reconcile", "refresh:foreground"]
+            ["reconcile", "refresh:appLaunch", "observe", "reconcile", "refresh:foregroundReturn"]
         )
         XCTAssertEqual(calendarRequests, 0)
         XCTAssertEqual(locationRequests, 0)
@@ -137,7 +131,9 @@ final class AppContainerIntegrationTests: XCTestCase {
         XCTAssertEqual(allowed.calendarPermissionAction, .granted)
         XCTAssertEqual(allowed.calendarAuthorizationStatus, .fullAccess)
         let allowedRequestCount = await allowedCalendar.requestCount
+        let allowedTrace = await allowedProbe.trace
         XCTAssertEqual(allowedRequestCount, 1)
+        XCTAssertEqual(allowedTrace, ["refresh:preferencesChanged"])
 
         let deniedCalendar = AppIntegrationCalendarProvider(
             status: .notDetermined,
@@ -154,7 +150,9 @@ final class AppContainerIntegrationTests: XCTestCase {
         XCTAssertEqual(denied.calendarPermissionAction, .denied)
         XCTAssertEqual(denied.calendarAuthorizationStatus, .denied)
         let deniedRequestCount = await deniedCalendar.requestCount
+        let deniedTrace = await deniedProbe.trace
         XCTAssertEqual(deniedRequestCount, 1)
+        XCTAssertEqual(deniedTrace, [])
     }
 
     func testFixedCityPersistsWithoutRequestingLocationAuthorization() async throws {
@@ -170,8 +168,10 @@ final class AppContainerIntegrationTests: XCTestCase {
 
         let saved = await probe.savedWeatherPreferences
         let requests = await probe.locationAuthorizationCount
+        let trace = await probe.trace
         XCTAssertEqual(saved, [.fixedCity(city)])
         XCTAssertEqual(requests, 0)
+        XCTAssertEqual(trace, ["refresh:preferencesChanged"])
         XCTAssertEqual(subject.locationPermissionAction, .idle)
     }
 
@@ -186,8 +186,10 @@ final class AppContainerIntegrationTests: XCTestCase {
 
         let allowedSaved = await allowedProbe.savedWeatherPreferences
         let allowedRequestCount = await allowedProbe.locationAuthorizationCount
+        let allowedTrace = await allowedProbe.trace
         XCTAssertEqual(allowedSaved, [.currentLocationOnDemand])
         XCTAssertEqual(allowedRequestCount, 1)
+        XCTAssertEqual(allowedTrace, ["refresh:preferencesChanged"])
         XCTAssertEqual(allowed.locationPermissionAction, .granted)
 
         let deniedCalendar = AppIntegrationCalendarProvider(status: .fullAccess)
@@ -201,9 +203,41 @@ final class AppContainerIntegrationTests: XCTestCase {
 
         let deniedSaved = await deniedProbe.savedWeatherPreferences
         let deniedRequestCount = await deniedProbe.locationAuthorizationCount
+        let deniedTrace = await deniedProbe.trace
         XCTAssertEqual(deniedSaved, [.currentLocationOnDemand])
         XCTAssertEqual(deniedRequestCount, 1)
+        XCTAssertEqual(deniedTrace, [])
         XCTAssertEqual(denied.locationPermissionAction, .denied)
+    }
+
+    func testUserInitiatedAndPreferencesChangedRefreshExactlyOnceWithoutReconcile() async {
+        let calendar = AppIntegrationCalendarProvider(status: .fullAccess)
+        let probe = AppIntegrationProbe()
+        let subject = AppContainer(dependencies: makeDependencies(calendar: calendar, probe: probe))
+
+        await subject.refreshPlan(trigger: .userInitiated)
+        await subject.refreshPlan(trigger: .preferencesChanged)
+
+        let trace = await probe.trace
+        XCTAssertEqual(trace, ["refresh:userInitiated", "refresh:preferencesChanged"])
+        XCTAssertEqual(trace.filter { $0 == "reconcile" }.count, 0)
+        XCTAssertFalse(trace.contains { $0.hasPrefix("alarm:") })
+    }
+
+    func testEveryCoreDomainRefreshTriggerMapsToLifecycleCoordinator() {
+        let mapped: [(CoreDomain.PlanRefreshTrigger, LifecycleCore.PlanRefreshTrigger)] = [
+            (.onboardingCompleted, .onboardingCompleted),
+            (.appLaunch, .appLaunch),
+            (.foregroundReturn, .didBecomeActive),
+            (.userInitiated, .userInitiated),
+            (.calendarChanged, .calendarChanged(.storeDidChange)),
+            (.preferencesChanged, .settingsChanged),
+        ]
+
+        XCTAssertEqual(mapped.map(\.0), Array(CoreDomain.PlanRefreshTrigger.allCases))
+        for (source, expected) in mapped {
+            XCTAssertEqual(AppContainerDependencies.lifecycleTrigger(for: source), expected)
+        }
     }
 
     func testCalendarChangeObservationStartsOnceAndDoesNotReconcileAlarmAgain() async throws {
@@ -230,6 +264,7 @@ final class AppContainerIntegrationTests: XCTestCase {
         XCTAssertEqual(trace.filter { $0 == "observe" }.count, 1)
         XCTAssertEqual(trace.filter { $0 == "reconcile" }.count, 2)
         XCTAssertEqual(trace.filter { $0 == "refresh:calendarChange" }.count, 1)
+        XCTAssertFalse(trace.contains { $0.hasPrefix("alarm:") })
     }
 }
 
