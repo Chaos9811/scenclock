@@ -91,7 +91,7 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
 
 | 场景 | 自动化状态 | 系统状态 | 说明 |
 |---|---|---|---|
-| EventKit Provider Full Access/来源/occurrence/错误合同 | Pass（7 tests） | Not run | client fake 复用真实 Provider 外壳；Live client 仅 iOS 编译 |
+| EventKit Provider Full Access/来源/occurrence/错误合同 | Pass（7 tests） | Not run | client fake 复用真实 Provider 外壳；Live client 的通知观察使用可取消 Sendable Task，待 B 复跑 iOS Swift 6 双 target 编译 |
 | EventKit change stream / source vanished | Pass（含于 7 tests） | Not run | 框架中性事件已覆盖；系统通知待 Simulator/真机 |
 | WeatherKit hourly 字段/条件码/错误合同 | Pass（8 tests） | Not run | injected Clock；原生错误不越界；显式权限入口与普通刷新隔离 |
 | 固定城市 | Pass（边界/映射） | Not run | iOS 26 `MKGeocodingRequest`；不得弹位置权限 |

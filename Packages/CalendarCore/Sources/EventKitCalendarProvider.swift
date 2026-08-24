@@ -106,11 +106,11 @@ extension EventKitCalendarProvider {
 
 @available(iOS 26.0, *)
 @MainActor
-private final class LiveEventKitCalendarClient: EventKitCalendarClient, @unchecked Sendable {
+private final class LiveEventKitCalendarClient: EventKitCalendarClient {
     private let eventStore: EKEventStore
     nonisolated let changes: AsyncStream<CalendarChangeEvent>
     private nonisolated let changeContinuation: AsyncStream<CalendarChangeEvent>.Continuation
-    private var observerToken: NSObjectProtocol?
+    private var changeObservationTask: Task<Void, Never>?
     private var knownCalendarIDs: Set<String>?
 
     init(eventStore: EKEventStore = EKEventStore()) {
@@ -121,22 +121,24 @@ private final class LiveEventKitCalendarClient: EventKitCalendarClient, @uncheck
         )
         self.changes = pair.stream
         self.changeContinuation = pair.continuation
-        self.observerToken = nil
-        self.observerToken = NotificationCenter.default.addObserver(
-            forName: .EKEventStoreChanged,
-            object: eventStore,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
+        self.changeObservationTask = nil
+
+        let storeChanges = NotificationCenter.default.notifications(
+            named: .EKEventStoreChanged,
+            object: eventStore
+        )
+        self.changeObservationTask = Task { @MainActor [weak self] in
+            for await _ in storeChanges {
+                guard !Task.isCancelled else { return }
                 self?.publishStoreChange()
             }
         }
     }
 
     deinit {
-        if let observerToken {
-            NotificationCenter.default.removeObserver(observerToken)
-        }
+        // Task is Sendable, so Swift 6's nonisolated deinit can cancel it without touching
+        // a non-Sendable NSObjectProtocol token. The task captures self weakly and stays on MainActor.
+        changeObservationTask?.cancel()
         changeContinuation.finish()
     }
 
