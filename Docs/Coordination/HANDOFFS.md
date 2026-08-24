@@ -114,10 +114,11 @@
   - CR-003 最小公共集成边界由 A review `5000111385` 批准；B Draft PR #4 head
     `d73faeda…` 含 iOS 26+ target/project/workspace/shared scheme、AlarmKit Adapter、非空
     `ScenClockTests` target 和 11 个 Adapter contract cases。
-  - CR-004 的最小 Stop inbox/稳定 ID/drain/retry/幂等与系统 Stop 独立边界由 A review
-    `5002834075` 批准，但尚未实施。B 核对现有 Alarm/Wake snapshots 后确认完整实现必然新增
-    持久化 Schema，已提出 CR-006（Stop inbox v1、迁移、回滚、删除、重启恢复和隐私边界）；
-    A 批准前不实现、不修改 Contracts 或既有 Alarm/Wake Schema。
+  - CR-004 最小协调边界由 A review `5002834075` 批准；CR-006 最小 Schema/查询边界由 A review
+    `5008851756` 批准。B 已在 PR #4 实施独立 `alarm-stop-inbox-v1.json`、稳定 ID、唯一 Receipt/
+    WakeSession 解析、reconcile 后 drain、重启恢复、幂等、deletion participant 与隐私测试；未修改
+    Contracts、既有 Alarm/Wake Snapshot、App Group 或 entitlement。自定义 Stop Intent 仍关闭，
+    待 Simulator/真机证明共享容器和系统 Stop 行为。
   - A 的 PR #5 已经 B review `5004680276` Approve 并合入 main `2cd0b916…`；其
     EventKit/WeatherKit Provider、合同测试和 PlanRefresh 集成测试现为新 main 的事实。
     B 已在 Xcode 26.6 / Swift 6.3.3 下完成两个 Live client 的 iPhoneSimulator/iPhoneOS 26.5

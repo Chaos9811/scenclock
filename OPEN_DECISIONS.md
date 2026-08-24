@@ -22,7 +22,7 @@
 | OD-15 | ~~SwiftData 持久化适配器缓行~~ **已解除（2026-08-22，CR-002）** | — | 详见“已解除” | 见“已解除” |
 | OD-16 | A4 的 SwiftUI 视图层无法在 Windows 交付（工具链无 SwiftUI 模块，swiftc -typecheck 已证实）；本次只交付展示层领域模型与测试 | Onboarding/Tomorrow/Confirmation Feature 的视图、Preview、无障碍视觉验证 | State/Action/Service 展示层已交付并测试（PLAN_TO_ALARM_HANDOFF.md 记录交接语义）；不发明私有替代 API（Stop rules） | macOS 侧（A 在 B5 前或 B 协助）补薄视图层绑定 State/Action，并附 Preview/无障碍证据 |
 | OD-17 | ~~同名类型债务~~ **已解除（2026-08-22，CR-001 实施完成）** | — | 详见“已解除” | 见“已解除” |
-| OD-18 | CR-004 Stop 交付闭环需要新的 B-owned 持久化 inbox Schema 和 MainAlarmID→既有 WakeSession 唯一查询 | AlarmCore / WakeSessionCore / App 生命周期 / 删除协调 | 已提出 CR-006：独立 `alarm-stop-inbox-v1.json`、稳定 ID、原子迁移/回滚、重启 drain、删除和隐私边界；不修改 Contracts、A 模块或既有 snapshots；批准前不实现 Stop Intent/inbox | A 批准 CR-006 最小 Schema/查询边界后，B 在独立实现中补 Simulator/真机、崩溃恢复、幂等和删除证据 |
+| OD-18 | 自定义 AlarmKit Stop Intent 的共享容器与系统行为尚无 Simulator/真机证据 | AlarmCore / WakeSessionCore / App 生命周期 / 删除协调 | A review `5008851756` 已批准 CR-006；PR #4 已实施独立 `alarm-stop-inbox-v1.json`、稳定 ID、唯一 Receipt/WakeSession 查询、reconcile 后 drain、重启恢复、幂等、删除 participant 和隐私测试；未修改 Contracts、A 模块、既有 snapshots、App Group 或 entitlement；自定义 Stop Intent 保持关闭 | 在可连接 Simulator/真机的宿主 Xcode 会话实际执行 iOS XCTest，并证明 Intent 进程可访问同一容器及系统 Stop 独立成功后再启用 |
 
 ## 已解除
 

@@ -10,7 +10,7 @@ Xcode App target 装配目录（AppContainer、路由、生命周期、系统入
   `PlanRefreshCoordinator`，不复制 A 的候选选择、变化策略或天气业务。
 - 所有权：`App/` 只在集成 PR 中修改，或由双方明确指定一人处理（AGENTS.md §13）；B3/B4 由开发者 B 负责 App 生命周期装配。
 - 装配规则（B3）：
-  - App 启动与回前台严格先执行 Alarm reconcile，再调用
+  - App 启动与回前台严格先执行 Alarm reconcile，再 drain CR-006 Stop inbox，最后调用
     `PlanRefreshCoordinator.refresh(trigger:) -> PlanViewState`（LifecycleCore 实际入口，CR-001 正名）；
   - 启动/回前台只读取日历权限状态，首次日历或位置权限只来自明确按钮/设置修复动作；
   - App 启动只注册一次 `startObservingCalendarChanges()`，日历变化仍只进入计划刷新，不产生 Alarm 命令；

@@ -70,8 +70,8 @@ AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
 
 - 创建最小 iOS 26+ `ScenClock` App target、Xcode project、workspace 与共享 scheme。
 - 根 Swift Package 增加 iOS 26.0 平台，macOS 13 基线不变。
-- AppContainer 装配现有 `AlarmPlanCoordinator` 与 `ApplicationLifecycleCoordinator`；
-  生命周期保持 reconcile 先于 PlanRefresh，且两者失败隔离。
+- AppContainer 装配现有 `AlarmPlanCoordinator` 与 `ApplicationLifecycleCoordinator`；CR-006 后生命周期
+  保持 alarm reconcile → Stop inbox drain → PlanRefresh，失败隔离且不会从 drain 调用 Alarm 排程/取消。
 - PR #5 已合入 main；AppContainer 现装配 A 的真实 EventKit/WeatherKit Provider、设置服务、
   偏好持久化与唯一 `PlanRefreshCoordinator`，未复制或修改 A 的 Provider/计划业务逻辑。
 - iOS App 已装配 `AlarmKitSystemScheduler`。只有该 Adapter 文件导入 AlarmKit/AppIntents；框架类型
@@ -80,7 +80,8 @@ AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
   iOS 26.0/26.1 Alert initializer 均按真实 SDK availability 编译。
 - 当前未交付自定义声音资源，所有自定义预设在排程前安全回退 system default 并如实标记 Receipt；
   `.named` 资源成功路径仍等待实际音频素材与真机验证。
-- Alarm/Wake 持久化继续使用 B 分域 JSON；未创建共享 SwiftData Schema。
+- Alarm/Wake 持久化继续使用 B 分域 JSON；A review `5008851756` 批准后新增独立
+  `alarm-stop-inbox-v1.json`，不修改既有 Alarm/Wake Snapshot，也未创建共享 SwiftData Schema。
 - Wake Check 第二闹钟继续默认关闭。
 - `xcodebuild` 的 iPhoneSimulator 26.5 Debug 双架构 build 与 iPhoneOS 26.5 Release arm64 build
   均成功，真实 Adapter/AppIntent 已参与编译。该结果不代表 App 已在 Simulator 或真机运行。

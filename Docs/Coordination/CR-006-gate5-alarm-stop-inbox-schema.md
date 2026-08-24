@@ -2,7 +2,8 @@
 
 - 发起人：开发者 B
 - 日期：2026-08-24
-- 状态：Proposed；等待开发者 A 批准后才实施
+- 状态：Approved / Implemented in Draft PR #4；开发者 A review `5008851756` 已批准最小
+  Schema/查询边界；自定义 Stop Intent 仍 feature-disabled，Simulator/真机证据待补
 - 关联：CR-004、ADR-0008、OD-18
 - 涉及关口：Gate 5 — Real Adapter Integration
 - 影响所有权：B 的 AlarmCore / WakeSessionCore / App 生命周期；不修改 A 所有模块
@@ -100,8 +101,11 @@ AppError。若实现证明必须改变上述公共项，停止并另提 CR。
 
 - [x] B 确认 CR-004 完整实施必然新增持久化 Schema
 - [x] B 提交 v1、迁移、回滚、重启、删除与隐私建议
-- [ ] A Approve 最小 Schema/查询边界
-- [ ] 批准后实施并提交 Simulator/真机证据
+- [x] A Approve 最小 Schema/查询边界（review `5008851756`）
+- [x] 在 PR #4 实施独立 inbox v1、稳定 ID、唯一解析、reconcile 后 drain、重启恢复、幂等、
+  deletion participant 与隐私测试
+- [ ] 实际执行 iOS XCTest，并提交 Simulator/真机 Stop Intent 共享容器与系统行为证据
 
-结论：**CR-006 批准前，CR-004 继续 Blocked / Not implemented；系统内建 Stop 保持独立安全，
-不得把缺少 inbox/WakeSession 交付闭环描述为已完成。**
+结论：**CR-006 最小边界已批准并在 Draft PR #4 实施。实现未修改 CoreDomain、Contracts、既有
+Alarm/Wake Snapshot、App Group、capability 或 entitlement。系统内建 Stop 保持独立安全；在
+Simulator/真机证明 Intent 进程能访问同一容器前，自定义 Stop Intent 继续关闭，Gate 5 仍未通过。**

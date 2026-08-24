@@ -1,5 +1,6 @@
 #if os(iOS)
 @testable import ScenClock
+import AlarmCore
 import CoreDomain
 import Foundation
 import LifecycleCore
@@ -86,6 +87,14 @@ final class AppContainerIntegrationTests: XCTestCase {
             },
             reconcileAlarms: {
                 await probe.append("reconcile")
+                return AlarmReconciliationReport(
+                    localAlarmIDsMissingFromSystem: [],
+                    systemAlarmIDsMissingLocally: [],
+                    unresolvedRecoveryRecords: []
+                )
+            },
+            drainAlarmStopInbox: { _ in
+                await probe.append("drainStopInbox")
             },
             requestCurrentLocationAuthorization: {
                 try await probe.requestLocationAuthorization()
@@ -109,7 +118,10 @@ final class AppContainerIntegrationTests: XCTestCase {
         let locationRequests = await probe.locationAuthorizationCount
         XCTAssertEqual(
             trace,
-            ["reconcile", "refresh:appLaunch", "observe", "reconcile", "refresh:foregroundReturn"]
+            [
+                "reconcile", "drainStopInbox", "refresh:appLaunch", "observe",
+                "reconcile", "drainStopInbox", "refresh:foregroundReturn",
+            ]
         )
         XCTAssertEqual(calendarRequests, 0)
         XCTAssertEqual(locationRequests, 0)
@@ -263,6 +275,7 @@ final class AppContainerIntegrationTests: XCTestCase {
         let trace = await probe.trace
         XCTAssertEqual(trace.filter { $0 == "observe" }.count, 1)
         XCTAssertEqual(trace.filter { $0 == "reconcile" }.count, 2)
+        XCTAssertEqual(trace.filter { $0 == "drainStopInbox" }.count, 2)
         XCTAssertEqual(trace.filter { $0 == "refresh:calendarChange" }.count, 1)
         XCTAssertFalse(trace.contains { $0.hasPrefix("alarm:") })
     }

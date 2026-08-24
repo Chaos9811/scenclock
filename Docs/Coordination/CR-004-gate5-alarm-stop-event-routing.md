@@ -2,8 +2,8 @@
 
 - 发起人：开发者 B
 - 日期：2026-08-23
-- 状态：Approved boundary / Not implemented；开发者 A review `5002834075` 已批准最小协调边界；
-  持久化 Schema 实施等待 CR-006 批准
+- 状态：Approved boundary / inbox safe subset implemented；开发者 A review `5002834075` 已批准
+  最小协调边界，review `5008851756` 已批准 CR-006 独立持久化边界；自定义 Stop Intent 待设备证据
 - 涉及关口：Gate 5 — Real Adapter Integration
 - 影响所有权：B 的 AlarmCore / WakeSessionCore；公共 Alarm/Wake 交接语义由 A 最终批准
 
@@ -95,10 +95,10 @@ Stop inbox 只保存最小 ID、时间、状态、尝试计数和稳定错误码
 - [x] B 提交问题与最小建议
 - [x] B 按 A review `5001652402` 补齐可靠 inbox、稳定 ID、解析、drain/retry 与隐私语义
 - [x] A Approve 最小公共协调边界（review `5002834075`）
-- [ ] 批准后更新 Contracts/Schema 与实现
+- [x] 按 CR-006 实施独立 Schema/查询/drain；未修改 Contracts 或既有 Alarm/Wake Snapshot
 - [ ] Simulator/真机证据
 
-结论：**CR-004 的最小协调边界已批准，但本轮不实施 Contracts、现有持久化 Schema 或自定义
-Stop 领域入口。CR-006 已提出独立 Stop inbox v1、迁移、回滚、重启恢复、删除和隐私边界，A 批准
-前停止该部分。该未实施项不影响授权、排程、取消与查询 Adapter 的安全代码，但 Gate 5 的
-Stop/WakeSession 真实闭环仍未完成。**
+结论：**CR-004/CR-006 的最小边界均已批准；Draft PR #4 已实施独立 Stop inbox v1、唯一解析、
+reconcile 后 drain、重启恢复、幂等和删除/隐私安全子集，未修改 Contracts 或既有 Snapshot。
+自定义 Stop Intent 仍关闭，Simulator/真机共享容器和系统 Stop 行为未验证，因此 Gate 5 的真实
+Stop/WakeSession 闭环仍未完成。**
