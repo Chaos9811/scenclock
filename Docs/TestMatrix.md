@@ -84,3 +84,20 @@ Gate 4 基线：264 executed / 0 failures / 5 skipped。以下只记录本轮实
   全绿后可以先合入 main；不等待 CR-003 后续集成 PR 才能产生的 Simulator 或真机证据。
 - **Gate 5：Blocked。** PR #3 合入不代表 Gate 5 通过。真实 AlarmKit Adapter、App target、
   Simulator build、真机矩阵继续由 CR-003 获正式批准后的独立集成 PR 交付；不得描述为 release-ready。
+
+## Gate 5 A-side EventKit / WeatherKit（2026-08-23）
+
+分支：`feature/A-gate5-eventkit-weatherkit-001`；基线：`main` = `10215c2fb21f1af137b6fd9deed7a314c341e14e`。
+
+| 场景 | 自动化状态 | 系统状态 | 说明 |
+|---|---|---|---|
+| EventKit Provider Full Access/来源/occurrence/错误合同 | Pass（7 tests） | Not run | client fake 复用真实 Provider 外壳；Live client 的通知观察使用可取消 Sendable Task，待 B 复跑 iOS Swift 6 双 target 编译 |
+| EventKit change stream / source vanished | Pass（含于 7 tests） | Not run | 框架中性事件已覆盖；系统通知待 Simulator/真机 |
+| WeatherKit hourly 字段/条件码/错误合同 | Pass（8 tests） | Not run | injected Clock；原生错误不越界；显式权限入口与普通刷新隔离 |
+| 固定城市 | Pass（边界/映射） | Not run | iOS 26 `MKGeocodingRequest`；不得弹位置权限 |
+| 当前定位 | Pass（偏好/权限路由） | Not run | 首次 When-In-Use 仅来自显式动作；普通刷新不弹框；不后台运行/不保存轨迹 |
+| Provider → PlanRefresh 生命周期 | Pass（2 tests） | Not run | 建议进入唯一协调器；appLaunch + 当前定位不请求权限；依赖图无 Alarm command |
+| Windows Swift build/test | Blocked | — | 当前桌面会话未检测到 Swift 可执行文件，不伪报执行 |
+| GitHub macOS SwiftPM CI | Pass | — | run #23，adapter head `202bbddc…`：290 executed / 0 failures / 5 skipped；后续 head 仍须全绿 |
+| iOS 26 SDK typecheck/build | Blocked | Not run | 等待 B 在 CR-005 批准后的 Mac 集成验证 |
+| Simulator/真机 EventKit/WeatherKit | Blocked | Not run | 权限、区域可用性、变化通知、前后台与重启均待证据 |
