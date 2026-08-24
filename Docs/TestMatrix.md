@@ -94,8 +94,28 @@ PR #3 合并基线：276 executed / 0 failures / 5 skipped；GitHub macOS CI run
 - PR #3 已由 A Approve、CI run #17 全绿并合入 main；这只代表纯 Swift 安全子集合入。
 - CR-003 最小公共集成边界已由 A review `5000111385` 正式批准。
 - A review `5001652402` 已接受 daily Snooze = 9 分钟产品规则；配置/合同测试通过不等于真机 Snooze 已验证。
-- CR-004 已补可靠 Stop inbox/稳定 ID/drain/retry 语义但继续 Proposed，未实施 Contracts/Schema/Stop Intent。
+- CR-004 最小协调边界已由 A review `5002834075` 批准，但仍未实施 Contracts/Schema/Stop Intent。
 - 本分支已完成真实 AlarmKit Adapter 的可注入 client 与 iOS 测试 target；系统行为仍等待
-  Simulator/真机运行。A 的 Draft PR #5 当前为 Request changes，CR-005 未获 B Approve，也未合入 main。
-- **Gate 5：Blocked / 未通过。** 当前 head 的 xcodebuild、Simulator App run、签名/真机矩阵、
-  EventKit/WeatherKit/定位权限恢复与 Stop/WakeSession 真实闭环仍未完成。
+  Simulator/真机运行。
+- PR #5 已由 B review `5004680276` Approve，并合入 main `2cd0b916…`；CR-005 最小
+  App/Configuration 集成边界已批准，正在 PR #4 实施。
+- **Gate 5：Blocked / 未通过。** 合并后精确 head 的 App build、iOS XCTest、Simulator 权限行为、
+  签名/真机矩阵和 Stop/WakeSession 真实闭环仍须取得证据。
+
+## Gate 5 A-side EventKit / WeatherKit（2026-08-24）
+
+PR #5 原 head `0c9edbabeff0b98bcf5eda625e9e93967cef8161`，已合入
+`main` = `2cd0b9168d80925939e398ab296e4a2609ee60a7`。
+
+| 场景 | 自动化状态 | 系统状态 | 说明 |
+|---|---|---|---|
+| EventKit Provider Full Access/来源/occurrence/错误合同 | Pass（7 tests） | Not run | client fake 复用真实 Provider 外壳；B 已在 iPhoneSimulator/iPhoneOS 26.5 完成 Live client Swift 6 条件编译 |
+| EventKit change stream / source vanished | Pass（含于 7 tests） | Not run | 框架中性事件已覆盖；系统通知待 Simulator/真机 |
+| WeatherKit hourly 字段/条件码/错误合同 | Pass（8 tests） | Not run | injected Clock；原生错误不越界；显式权限入口与普通刷新隔离 |
+| 固定城市 | Pass（边界/映射） | Not run | iOS 26 `MKGeocodingRequest`；不得弹位置权限 |
+| 当前定位 | Pass（偏好/权限路由） | Not run | 首次 When-In-Use 仅来自显式动作；普通刷新不弹框；不后台运行/不保存轨迹 |
+| Provider → PlanRefresh 生命周期 | Pass（2 tests） | Not run | 建议进入唯一协调器；appLaunch + 当前定位不请求权限；依赖图无 Alarm command |
+| Windows Swift build/test | Blocked | — | 当前桌面会话未检测到 Swift 可执行文件，不伪报执行 |
+| GitHub macOS SwiftPM CI | Pass | — | PR #5 run #27，head `0c9edba…`：293 executed / 0 failures / 5 skipped；PR #4 新 head 仍须全绿 |
+| iOS 26 SDK 条件编译 | Pass | Not run | B review `5004680276`：两个 Live client 在 iPhoneSimulator/iPhoneOS 26.5 Swift 6 编译通过；不等于系统行为通过 |
+| Simulator/真机 EventKit/WeatherKit | Blocked | Not run | 权限、区域可用性、变化通知、前后台与重启均待证据 |

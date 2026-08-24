@@ -1,7 +1,8 @@
 # WeatherCore
 
 - Owner: 开发者 A
-- Status: **A3-delivered**（领域路径：建议引擎 / 场景描述符 / 缓存 / 归因契约）；WeatherKit 真实适配器待真机（OPEN_DECISIONS.md OD-14）
+- Status: **Gate 5 Adapter implemented, system evidence pending**。领域路径、
+  `WeatherKitProvider` 外壳、iOS Live client 与合同测试已交付；签名 App/真机待 CR-005（OD-14）。
 
 天气是留存增强，不是闹钟主链路依赖：读取失败 / 过期 / 无位置一律静默降级为 unavailable，
 绝不修改 AlarmPlan、绝不影响响铃（AppError.weather* 标记 mustNotCancelScheduledAlarm）。
@@ -13,6 +14,7 @@
 | Sources/WeatherConditionCodes.swift | 项目内部不透明条件码词汇（Adapter 从 WeatherKit 符号映射）；SevereWeatherCategory 六类各有独立安全动作；WeatherThresholds 可配置阈值（OD-08 待产品批准） |
 | Sources/WeatherAdviceEngine.swift | 确定性单动作引擎：出门型窗口 = latestActionAt ±60min，线上/居家 = wakeAt ±90min；优先级 safety > precipitation > apparentTemperature > uvIndex > wind；普通天气返回 nil（禁止“天气正常/不用带伞”）；文案 2–8 汉字校验 |
 | Sources/WeatherCache.swift | 最小缓存（键 = 位置偏好，不含坐标；过期/键不匹配 → miss）；WeatherAttributionRequirement 归因契约（A6 设置页消费，不进 Analytics） |
+| Sources/WeatherKitProvider.swift | 注入 Clock 的真实 Provider 外壳；iOS 26 WeatherKit hourly、MKGeocodingRequest 固定城市、When-In-Use 一次性当前位置；系统类型不出文件 |
 
 ## 给 B 的消费接口（MotionScenes）
 
