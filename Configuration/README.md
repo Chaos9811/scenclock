@@ -2,8 +2,12 @@
 
 构建与签名配置目录（feature flag、构建变体、权限说明与本地签名覆盖）。
 
-- `Base.xcconfig` 使用中性的开发 Bundle ID，并依据 Apple 官方 AlarmKit 文档加入
-  `NSAlarmKitUsageDescription`。当前官方资料没有要求额外 AlarmKit entitlement，仓库不猜测或添加。
+- `Base.xcconfig` 使用中性的开发 Bundle ID；`Info.plist` 包含非空
+  `NSAlarmKitUsageDescription`、`NSCalendarsFullAccessUsageDescription` 与
+  `NSLocationWhenInUseUsageDescription`。
+- Xcode 26.6 / iOS 26.5 SDK 本地检索未给出可直接提交的 WeatherKit capability 配置，且当前
+  `security find-identity -p codesigning` 为 0 个有效 identity；因此不猜测 entitlement。待真实签名
+  环境验证后再通过独立证据更新，不能把无签名 build 当成 WeatherKit 服务可用证明。
 - `LocalSigning.xcconfig.example` 只提供占位说明；实际 `LocalSigning.xcconfig` 已被 `.gitignore`
   排除，开发者可在本机填写自己的 Team ID 与开发 Bundle ID。
 - 规则：

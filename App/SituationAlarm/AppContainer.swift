@@ -1,12 +1,102 @@
 import AlarmCore
+import CalendarCore
 import Combine
 import CoreDomain
 import Foundation
 import LifecycleCore
 import WakeFeature
+import WeatherCore
 
 private struct AppSystemClock: ClockProviding {
     func now() -> Date { Date() }
+}
+
+enum AppPermissionActionState: Equatable {
+    case idle
+    case requesting
+    case granted
+    case denied
+    case unavailable
+}
+
+/// Framework-neutral seams used by the iOS integration target. The live factory below is the only
+/// production composition path; tests inject closures without importing Apple frameworks in UI code.
+struct AppContainerDependencies: Sendable {
+    let calendarProvider: any CalendarProviding
+    let refreshPlan: @Sendable (CoreDomain.PlanRefreshTrigger) async -> Void
+    let startObservingCalendarChanges: @Sendable () async -> Void
+    let reconcileAlarms: @Sendable () async throws -> Void
+    let requestCurrentLocationAuthorization: @Sendable () async throws -> Void
+    let saveWeatherLocationPreference: @Sendable (WeatherLocationPreference) async throws -> Void
+
+    @MainActor
+    static func live() -> AppContainerDependencies {
+        let clock = AppSystemClock()
+        let supportDirectory = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first ?? FileManager.default.temporaryDirectory
+        let appSupportDirectory = supportDirectory.appendingPathComponent("ScenClock", isDirectory: true)
+
+        let alarmStore = JSONFileAlarmRuntimeStore(
+            fileURL: appSupportDirectory.appendingPathComponent("alarm-runtime.json")
+        )
+        #if os(iOS) && canImport(AlarmKit)
+        let scheduler: any AlarmSystemScheduling = AlarmKitSystemScheduler()
+        #else
+        let scheduler: any AlarmSystemScheduling = UnsupportedAlarmSystemScheduler()
+        #endif
+        let alarmCoordinator = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: alarmStore,
+            recoveryStore: alarmStore,
+            clock: clock
+        )
+
+        let settingsBacking = JSONFileSettingsBacking(
+            directoryURL: appSupportDirectory.appendingPathComponent("planning-settings", isDirectory: true)
+        )
+        let calendarProvider = EventKitCalendarProvider()
+        let weatherProvider = WeatherKitProvider(clock: clock)
+        let weatherLocations = WeatherLocationStore(backing: settingsBacking)
+        let planRefreshCoordinator = PlanRefreshCoordinator(dependencies: PlanRefreshDependencies(
+            clock: clock,
+            calendarProvider: calendarProvider,
+            weatherProvider: weatherProvider,
+            templates: MorningTemplateStore(backing: settingsBacking),
+            selections: CalendarSelectionStore(backing: settingsBacking),
+            weatherLocations: weatherLocations,
+            manualDays: ManualImportantDayStore(backing: settingsBacking),
+            planCache: PlanCacheStore(backing: settingsBacking),
+            weatherCache: WeatherCache()
+        ))
+
+        return AppContainerDependencies(
+            calendarProvider: calendarProvider,
+            refreshPlan: { trigger in
+                switch trigger {
+                case .appLaunch:
+                    _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.appLaunch)
+                case .foregroundReturn:
+                    _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.didBecomeActive)
+                default:
+                    return
+                }
+            },
+            startObservingCalendarChanges: {
+                await planRefreshCoordinator.startObservingCalendarChanges()
+            },
+            reconcileAlarms: {
+                _ = try await alarmCoordinator.reconcile()
+            },
+            requestCurrentLocationAuthorization: {
+                try await weatherProvider.requestCurrentLocationAuthorization()
+            },
+            saveWeatherLocationPreference: { preference in
+                try await weatherLocations.save(preference)
+            }
+        )
+    }
 }
 
 /// Gate 5 composition root. App code wires existing coordinators and never reimplements their rules.
@@ -19,62 +109,84 @@ final class AppContainer: ObservableObject {
     }
 
     @Published private(set) var integrationState: IntegrationState = .idle
+    @Published private(set) var calendarAuthorizationStatus: CalendarAuthorizationStatus = .notDetermined
+    @Published private(set) var calendarPermissionAction: AppPermissionActionState = .idle
+    @Published private(set) var locationPermissionAction: AppPermissionActionState = .idle
 
+    private let dependencies: AppContainerDependencies
     private let lifecycleCoordinator: ApplicationLifecycleCoordinator
-    private let planRefreshAvailable: Bool
+    private var didStartCalendarObservation = false
 
-    /// A's real EventKit/WeatherKit providers are delivered independently. Until then the concrete
-    /// PlanRefreshCoordinator remains an injected dependency instead of being copied or guessed here.
-    init(planRefreshCoordinator: PlanRefreshCoordinator? = nil) {
-        let supportDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? FileManager.default.temporaryDirectory
-        let alarmStore = JSONFileAlarmRuntimeStore(
-            fileURL: supportDirectory
-                .appendingPathComponent("ScenClock", isDirectory: true)
-                .appendingPathComponent("alarm-runtime.json")
-        )
-
-        #if os(iOS) && canImport(AlarmKit)
-        let scheduler: any AlarmSystemScheduling = AlarmKitSystemScheduler()
-        #else
-        let scheduler: any AlarmSystemScheduling = UnsupportedAlarmSystemScheduler()
-        #endif
-        let alarmCoordinator = AlarmPlanCoordinator(
-            scheduler: scheduler,
-            store: alarmStore,
-            recoveryStore: alarmStore,
-            clock: AppSystemClock()
-        )
-
-        planRefreshAvailable = planRefreshCoordinator != nil
+    init(dependencies: AppContainerDependencies? = nil) {
+        let resolved = dependencies ?? .live()
+        self.dependencies = resolved
         lifecycleCoordinator = ApplicationLifecycleCoordinator(
             actions: ApplicationLifecycleActions(
-                refreshPlan: { trigger in
-                    guard let planRefreshCoordinator else { return }
-                    switch trigger {
-                    case .appLaunch:
-                        _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.appLaunch)
-                    case .foregroundReturn:
-                        _ = await planRefreshCoordinator.refresh(trigger: LifecycleCore.PlanRefreshTrigger.didBecomeActive)
-                    default:
-                        return
-                    }
-                },
-                reconcileAlarms: {
-                    _ = try await alarmCoordinator.reconcile()
-                }
+                refreshPlan: resolved.refreshPlan,
+                reconcileAlarms: resolved.reconcileAlarms
             )
         )
     }
 
     func handle(_ event: ApplicationLifecycleEvent) async {
         integrationState = .running
+
+        // ApplicationLifecycleCoordinator guarantees reconcile first and plan refresh second.
         let report = await lifecycleCoordinator.handle(event)
+
+        // Reading status never requests permission. Re-read after returning from Settings/foreground.
+        calendarAuthorizationStatus = await dependencies.calendarProvider.authorizationStatus()
+
+        if event == .launch, !didStartCalendarObservation {
+            didStartCalendarObservation = true
+            await dependencies.startObservingCalendarChanges()
+        }
+
         integrationState = .completed(
             reconcileSucceeded: report.alarmReconcileSucceeded,
-            planRefreshAvailable: planRefreshAvailable
+            planRefreshAvailable: true
         )
+    }
+
+    /// Explicit calendar permission/repair action. Launch and ordinary refresh never call this method.
+    func requestCalendarAuthorization() async {
+        calendarPermissionAction = .requesting
+        do {
+            let status = try await dependencies.calendarProvider.requestAuthorization()
+            calendarAuthorizationStatus = status
+            calendarPermissionAction = status == .fullAccess ? .granted : .denied
+        } catch {
+            calendarAuthorizationStatus = await dependencies.calendarProvider.authorizationStatus()
+            calendarPermissionAction = calendarAuthorizationStatus == .denied ? .denied : .unavailable
+        }
+    }
+
+    /// Explicit current-location permission/repair action. Plan refresh only calls hourlyForecast.
+    func requestCurrentLocationAuthorization() async {
+        locationPermissionAction = .requesting
+        do {
+            try await dependencies.requestCurrentLocationAuthorization()
+            locationPermissionAction = .granted
+        } catch let error as AppError where error == .locationDenied {
+            locationPermissionAction = .denied
+        } catch {
+            locationPermissionAction = .unavailable
+        }
+    }
+
+    /// Fixed-city selection persists only the descriptive preference and never requests location.
+    func selectFixedCity(_ city: WeatherLocationPreference.FixedCity) async throws {
+        try await dependencies.saveWeatherLocationPreference(.fixedCity(city))
+    }
+
+    /// Choosing current location is an explicit settings action, so it may request When-In-Use once.
+    func selectCurrentLocationAndRequestAuthorization() async {
+        do {
+            try await dependencies.saveWeatherLocationPreference(.currentLocationOnDemand)
+        } catch {
+            locationPermissionAction = .unavailable
+            return
+        }
+        await requestCurrentLocationAuthorization()
     }
 }

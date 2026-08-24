@@ -2,7 +2,7 @@
 
 - 发起人：开发者 B
 - 日期：2026-08-23
-- 状态：Proposed；已按 A review `5001652402` 修订，等待开发者 A 再次只读复审与批准
+- 状态：Approved boundary / Not implemented；开发者 A review `5002834075` 已批准最小协调边界
 - 涉及关口：Gate 5 — Real Adapter Integration
 - 影响所有权：B 的 AlarmCore / WakeSessionCore；公共 Alarm/Wake 交接语义由 A 最终批准
 
@@ -93,10 +93,10 @@ Stop inbox 只保存最小 ID、时间、状态、尝试计数和稳定错误码
 
 - [x] B 提交问题与最小建议
 - [x] B 按 A review `5001652402` 补齐可靠 inbox、稳定 ID、解析、drain/retry 与隐私语义
-- [ ] A Approve 公共领域入口与所需最小持久化扩展
+- [x] A Approve 最小公共协调边界（review `5002834075`）
 - [ ] 批准后更新 Contracts/Schema 与实现
 - [ ] Simulator/真机证据
 
-结论：**CR-004 继续保持 Proposed。A 再次批准前不修改 Contracts、现有持久化 Schema，也不实现
-自定义 Stop 领域入口。该阻塞不影响授权、排程、取消与查询 Adapter 的安全代码，但 Gate 5 的
-Stop/WakeSession 真实闭环仍未完成。**
+结论：**CR-004 的最小协调边界已批准，但本轮不实施 Contracts、现有持久化 Schema 或自定义
+Stop 领域入口。如实现需要 Schema 变化，必须新建 CR 并停止该部分。该未实施项不影响授权、排程、
+取消与查询 Adapter 的安全代码，但 Gate 5 的 Stop/WakeSession 真实闭环仍未完成。**

@@ -13,11 +13,24 @@
 		B10000000000000000000004 /* CoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000002 /* CoreDomain */; };
 		B10000000000000000000005 /* LifecycleCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000003 /* LifecycleCore */; };
 		B10000000000000000000006 /* WakeFeature in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000004 /* WakeFeature */; };
+		B10000000000000000000007 /* CalendarCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000006 /* CalendarCore */; };
+		B10000000000000000000008 /* WeatherCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000007 /* WeatherCore */; };
 		B20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */; };
 		B20000000000000000000002 /* AlarmCore in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000001 /* AlarmCore */; };
 		B20000000000000000000003 /* CoreDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000002 /* CoreDomain */; };
 		B20000000000000000000004 /* TestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000005 /* TestSupport */; };
+		B20000000000000000000005 /* AppContainerIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003 /* AppContainerIntegrationTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E20000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000010;
+			remoteInfo = ScenClock;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		F10000000000000000000001 /* AppContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContainer.swift; sourceTree = "<group>"; };
@@ -28,6 +41,7 @@
 		F10000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmKitSystemSchedulerContractTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000002 /* ScenClockTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScenClockTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F20000000000000000000003 /* AppContainerIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContainerIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,8 +50,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000003 /* AlarmCore in Frameworks */,
+				B10000000000000000000007 /* CalendarCore in Frameworks */,
 				B10000000000000000000004 /* CoreDomain in Frameworks */,
 				B10000000000000000000005 /* LifecycleCore in Frameworks */,
+				B10000000000000000000008 /* WeatherCore in Frameworks */,
 				B10000000000000000000006 /* WakeFeature in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -99,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				F20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift */,
+				F20000000000000000000003 /* AppContainerIntegrationTests.swift */,
 			);
 			name = Tests;
 			path = Tests/AlarmCoreiOSTests;
@@ -122,8 +139,10 @@
 			name = ScenClock;
 			packageProductDependencies = (
 				D10000000000000000000001 /* AlarmCore */,
+				D10000000000000000000006 /* CalendarCore */,
 				D10000000000000000000002 /* CoreDomain */,
 				D10000000000000000000003 /* LifecycleCore */,
+				D10000000000000000000007 /* WeatherCore */,
 				D10000000000000000000004 /* WakeFeature */,
 			);
 			productName = ScenClock;
@@ -141,6 +160,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				E20000000000000000000002 /* PBXTargetDependency */,
 			);
 			name = ScenClockTests;
 			packageProductDependencies = (
@@ -225,6 +245,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B20000000000000000000001 /* AlarmKitSystemSchedulerContractTests.swift in Sources */,
+				B20000000000000000000005 /* AppContainerIntegrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -302,6 +323,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F10000000000000000000004 /* Base.xcconfig */;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev.tests;
@@ -309,6 +331,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScenClock.app/ScenClock";
 			};
 			name = Debug;
 		};
@@ -316,12 +339,14 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F10000000000000000000004 /* Base.xcconfig */;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.scenclock.dev.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScenClock.app/ScenClock";
 			};
 			name = Release;
 		};
@@ -357,6 +382,14 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin PBXTargetDependency section */
+		E20000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000010 /* ScenClock */;
+			targetProxy = E20000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCLocalSwiftPackageReference section */
 		P10000000000000000000001 /* XCLocalSwiftPackageReference "." */ = {
 			isa = XCLocalSwiftPackageReference;
@@ -389,6 +422,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = P10000000000000000000001 /* XCLocalSwiftPackageReference "." */;
 			productName = TestSupport;
+		};
+		D10000000000000000000006 /* CalendarCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = CalendarCore;
+		};
+		D10000000000000000000007 /* WeatherCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = WeatherCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

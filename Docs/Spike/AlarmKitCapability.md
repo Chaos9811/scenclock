@@ -69,10 +69,10 @@ AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
 
 - 创建最小 iOS 26+ `ScenClock` App target、Xcode project、workspace 与共享 scheme。
 - 根 Swift Package 增加 iOS 26.0 平台，macOS 13 基线不变。
-- AppContainer 只装配现有 `AlarmPlanCoordinator` 与 `ApplicationLifecycleCoordinator`；
+- AppContainer 装配现有 `AlarmPlanCoordinator` 与 `ApplicationLifecycleCoordinator`；
   生命周期保持 reconcile 先于 PlanRefresh，且两者失败隔离。
-- A 的 EventKit/WeatherKit Adapter 尚未交付，`PlanRefreshCoordinator` 仅保留依赖注入边界，
-  未复制 A 的 Provider 或业务逻辑。
+- PR #5 已合入 main；AppContainer 现装配 A 的真实 EventKit/WeatherKit Provider、设置服务、
+  偏好持久化与唯一 `PlanRefreshCoordinator`，未复制或修改 A 的 Provider/计划业务逻辑。
 - iOS App 已装配 `AlarmKitSystemScheduler`。只有该 Adapter 文件导入 AlarmKit/AppIntents；框架类型
   不离开 AlarmCore。实现覆盖授权映射、固定时间排程、真实 UUID、取消幂等与系统 ID 查询。
 - daily 使用唯一 Snooze countdown 次操作；important-day 使用唯一 Open App `LiveActivityIntent`；

@@ -125,8 +125,10 @@
   - Apple 官方 SDK/工程配置要求非空 `NSAlarmKitUsageDescription`、
     `NSCalendarsFullAccessUsageDescription`、`NSLocationWhenInUseUsageDescription`；不提交 Team ID、
     证书、profile、UDID 或账户信息，也不猜测未在当前 SDK/签名环境验证的 capability。
-  - Simulator App/XCTest、权限行为以及 EventKit/WeatherKit 系统行为仍须在合并后的精确 head
-    重新验证；AlarmKit 响铃、停止、Snooze、锁屏、自定义声音和恢复仍为真机 Not run。
+  - 合并后源码已通过 `xcodebuild -list`、iPhoneSimulator 26.5 Debug generic build、iPhoneOS
+    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；16 个 iOS tests 已进入
+    scheme，但当前进程无法连接 CoreSimulator XPC，故实际执行、App 安装/启动和权限弹窗均
+    **Not run**。AlarmKit 响铃、停止、Snooze、锁屏、自定义声音和恢复仍为真机 Not run。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

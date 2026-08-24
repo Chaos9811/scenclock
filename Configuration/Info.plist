@@ -22,6 +22,10 @@
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>仅在您明确确认后安排情境闹钟，并在系统界面提醒您起床。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>仅在您明确授权后读取日历，用于生成明早计划和起床建议。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>仅在您明确选择当前位置时使用一次位置，以生成当地天气起床建议。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

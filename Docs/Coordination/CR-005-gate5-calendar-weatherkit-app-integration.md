@@ -2,7 +2,7 @@
 
 - 发起人：开发者 A
 - 日期：2026-08-23
-- 状态：Proposed；等待开发者 B 对 App/Configuration 集成边界只读复审
+- 状态：Approved / Implementing；开发者 B review `5004680276` 已批准最小 App/Configuration 边界
 - 涉及关口：Gate 5 — Real Adapter Integration
 - 影响所有权：A 的 CalendarCore / WeatherCore / LifecycleCore；B 的 App / Configuration
 
@@ -55,9 +55,13 @@ PR #4 完成自身阻塞并重新基于合入后的 A 分支时，由 B 在 App 
 
 - [x] A 提交 Adapter 安全边界、纯映射与合同测试
 - [x] A 提交 App/Configuration 最小装配建议
-- [ ] B 只读 Approve 集成边界
-- [ ] Mac iOS 26 SDK 编译与 Simulator 证据
+- [x] B 只读 Approve 集成边界（review `5004680276`，PR #5 head `0c9edbabe…`）
+- [x] 两个 Live client 的 Mac iOS 26.5 Swift 6 条件编译
+- [x] B 在 PR #4 实施 AppContainer、权限文案、reconcile-first 与单次日历监听装配
+- [x] PR #4 合并后源码的 Xcode list、Simulator Debug generic build、iPhoneOS Release 无签名 build
+  与非空 iOS test target build-for-testing
+- [ ] iOS XCTest 实际执行、Simulator App 安装/启动与权限行为证据
 - [ ] 真机 WeatherKit / EventKit 证据
 
-结论：**CR-005 获 B 批准前，A 分支不修改 App/Configuration；Gate 5 不因纯 Swift 测试或
-条件编译代码而被描述为通过。**
+结论：**CR-005 的最小边界已经批准并在 PR #4 实施中；Xcode/Simulator/真机矩阵未完成前，
+不得据此把 Gate 5 描述为通过。**
