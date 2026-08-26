@@ -198,6 +198,38 @@ final class AlarmStopInboxStoreTests: XCTestCase {
         XCTAssertEqual(restored.stableErrorCode, .recordIdentityMismatch)
     }
 
+    func testMaximumAttemptCountFailsClosedWithoutIntegerOverflow() async throws {
+        let fileURL = try temporaryFile()
+        let store = JSONFileAlarmStopInboxStore(fileURL: fileURL)
+        _ = try await store.enqueue(event())
+
+        let data = try Data(contentsOf: fileURL)
+        var root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
+        var records = try XCTUnwrap(root["records"] as? [String: Any])
+        var persisted = try XCTUnwrap(records[eventID.rawValue] as? [String: Any])
+        persisted["attemptCount"] = NSNumber(value: Int.max)
+        persisted["state"] = AlarmStopInboxState.pending.rawValue
+        records[eventID.rawValue] = persisted
+        root["records"] = records
+        try JSONSerialization.data(withJSONObject: root).write(to: fileURL)
+
+        let restarted = JSONFileAlarmStopInboxStore(fileURL: fileURL)
+        let restoredRecords = try await restarted.loadRecords()
+        let restored = try XCTUnwrap(restoredRecords.first)
+        XCTAssertEqual(restored.attemptCount, Int.max)
+        XCTAssertEqual(restored.state, .needsAttention)
+        XCTAssertEqual(restored.stableErrorCode, .recordIdentityMismatch)
+
+        let claimed = try await restarted.claim(
+            eventID: eventID,
+            at: occurredAt.addingTimeInterval(300),
+            processingLease: 0
+        )
+        XCTAssertNil(claimed)
+    }
+
     func testDeletionParticipantReportsSuccessFailureAndRestartState() async throws {
         let fileURL = try temporaryFile()
         let store = JSONFileAlarmStopInboxStore(fileURL: fileURL)

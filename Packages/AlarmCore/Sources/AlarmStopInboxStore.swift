@@ -266,11 +266,21 @@ private func claim(
     key: String,
     records: inout [String: AlarmStopInboxRecord],
     at now: Date
-) -> AlarmStopInboxRecord {
+) -> AlarmStopInboxRecord? {
+    let (nextAttemptCount, overflowed) = existing.attemptCount.addingReportingOverflow(1)
+    guard !overflowed else {
+        records[key] = replacing(
+            existing,
+            state: .needsAttention,
+            lastAttemptAt: now,
+            stableErrorCode: .recordIdentityMismatch
+        )
+        return nil
+    }
     let next = replacing(
         existing,
         state: .processing,
-        attemptCount: existing.attemptCount + 1,
+        attemptCount: nextAttemptCount,
         lastAttemptAt: now,
         stableErrorCode: existing.stableErrorCode
     )
@@ -399,6 +409,7 @@ public actor JSONFileAlarmStopInboxStore: AlarmStopInboxStoring {
             let identityMatches = key == record.eventID.rawValue
                 && record.commandID == AlarmStopEvent.commandID(for: record.eventID)
                 && record.attemptCount >= 0
+                && record.attemptCount < Int.max
             guard identityMatches else {
                 records[key] = replacing(
                     record,
@@ -471,13 +482,13 @@ public actor JSONFileAlarmStopInboxStore: AlarmStopInboxStoring {
     ) async throws -> AlarmStopInboxRecord? {
         try loadIfNeeded()
         var next = snapshot
-        guard let record = claimed(
+        let record = claimed(
             eventID: eventID,
             records: &next.records,
             at: at,
             processingLease: processingLease
-        ) else { return nil }
-        try persist(next)
+        )
+        if next != snapshot { try persist(next) }
         return record
     }
 

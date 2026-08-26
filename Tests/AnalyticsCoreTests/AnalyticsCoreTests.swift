@@ -1,5 +1,6 @@
 import AnalyticsCore
 import CoreDomain
+import Foundation
 import XCTest
 
 private actor StubDeletionParticipant: AppDataDeletionParticipant {
@@ -57,6 +58,54 @@ final class AnalyticsCoreTests: XCTestCase {
         XCTAssertEqual(result.status, .succeeded)
         XCTAssertEqual(result.deletedRecordCount, 1)
         XCTAssertEqual(reset, .notRequested)
+    }
+
+    func testFailedConsentRevocationIsImmediatelyFailClosedAndRetriesPersistence() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AnalyticsConsentRetry-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700],
+                ofItemAtPath: directory.path
+            )
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let fileURL = directory.appendingPathComponent("analytics-consent.json")
+        let store = JSONFileAnalyticsConsentStore(fileURL: fileURL)
+        await store.setConsent(.granted)
+        let initiallyGranted = await store.currentConsent()
+        XCTAssertEqual(initiallyGranted, .granted)
+
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o500],
+            ofItemAtPath: directory.path
+        )
+        await store.setConsent(.denied)
+
+        let effectiveAfterFailedRevocation = await store.currentConsent()
+        XCTAssertEqual(
+            effectiveAfterFailedRevocation,
+            .denied,
+            "failed revocation persistence must immediately stop analytics in this process"
+        )
+        let diskWhileWriteIsBlocked = await JSONFileAnalyticsConsentStore(fileURL: fileURL)
+            .currentConsent()
+        XCTAssertEqual(
+            diskWhileWriteIsBlocked,
+            .granted,
+            "the fixture must prove the denial write really failed"
+        )
+
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directory.path
+        )
+        let effectiveAfterRetry = await store.currentConsent()
+        XCTAssertEqual(effectiveAfterRetry, .denied)
+        let persistedAfterRetry = await JSONFileAnalyticsConsentStore(fileURL: fileURL)
+            .currentConsent()
+        XCTAssertEqual(persistedAfterRetry, .denied)
     }
 
     func testScheduledAlarmDeletionRequiresExplicitConfirmation() async throws {

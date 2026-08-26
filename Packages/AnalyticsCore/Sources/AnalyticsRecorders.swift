@@ -58,10 +58,25 @@ public actor InMemoryAnalyticsConsentStore: AnalyticsConsentProviding, AppDataDe
 public actor JSONFileAnalyticsConsentStore: AnalyticsConsentProviding, AppDataDeletionParticipant {
     public nonisolated let participantID = "dev-b-analytics-consent"
     private let fileURL: URL
+    /// A failed consent write must not reactivate a previously persisted grant in this process.
+    private var effectiveConsentOverride: AnalyticsConsent?
+    /// Retained for an opportunistic retry on the next read or explicit consent change.
+    private var pendingConsent: AnalyticsConsent?
 
     public init(fileURL: URL) { self.fileURL = fileURL }
 
     public func currentConsent() async -> AnalyticsConsent {
+        if let pendingConsent {
+            do {
+                try persist(pendingConsent)
+                effectiveConsentOverride = pendingConsent
+                self.pendingConsent = nil
+            } catch {
+                // Keep the fail-closed in-memory value and retry on a later access.
+            }
+            return effectiveConsentOverride ?? .notRequested
+        }
+        if let effectiveConsentOverride { return effectiveConsentOverride }
         guard FileManager.default.fileExists(atPath: fileURL.path),
               let data = try? Data(contentsOf: fileURL),
               let value = try? JSONDecoder().decode(AnalyticsConsent.self, from: data) else {
@@ -71,21 +86,33 @@ public actor JSONFileAnalyticsConsentStore: AnalyticsConsentProviding, AppDataDe
     }
 
     public func setConsent(_ consent: AnalyticsConsent) async {
+        pendingConsent = consent
+        // Granting is fail-closed until durable; revocation takes effect immediately even if disk fails.
+        effectiveConsentOverride = consent == .granted ? .notRequested : consent
         do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try JSONEncoder().encode(consent).write(to: fileURL, options: .atomic)
+            try persist(consent)
+            effectiveConsentOverride = consent
+            pendingConsent = nil
         } catch {
-            // 同意偏好写入失败不允许阻塞闹钟链路；读取继续安全返回 notRequested。
+            // Do not block the alarm path. The in-memory gate remains fail-closed and retryable.
         }
     }
 
+    private func persist(_ consent: AnalyticsConsent) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try JSONEncoder().encode(consent).write(to: fileURL, options: .atomic)
+    }
+
     public func deleteAllOwnedData() async -> ParticipantDeletionResult {
+        effectiveConsentOverride = .notRequested
+        pendingConsent = .notRequested
         do {
             let existed = FileManager.default.fileExists(atPath: fileURL.path)
             if existed { try FileManager.default.removeItem(at: fileURL) }
+            pendingConsent = nil
             return ParticipantDeletionResult(
                 participantID: participantID,
                 status: .succeeded,

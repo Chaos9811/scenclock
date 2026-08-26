@@ -107,9 +107,16 @@ public actor JSONFileAlarmRuntimeStore: AlarmRuntimeStoring, AlarmRecoveryStorin
 
     private func loadIfNeeded() throws {
         guard !hasLoaded else { return }
-        defer { hasLoaded = true }
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
-        snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            hasLoaded = true
+            return
+        }
+        let restored = try JSONDecoder().decode(
+            Snapshot.self,
+            from: Data(contentsOf: fileURL)
+        )
+        snapshot = restored
+        hasLoaded = true
     }
 
     private func persist(_ next: Snapshot) throws {

@@ -53,6 +53,35 @@ private actor FakeAlarmSystemScheduler: AlarmSystemScheduling {
     func addSystemAlarm(_ id: MainAlarmID) { scheduled.insert(id) }
 }
 
+/// Keeps each system schedule call suspended briefly so concurrently-created confirmation tasks
+/// deterministically overlap at AlarmPlanCoordinator's actor reentrancy points.
+private actor DelayedAlarmSystemScheduler: AlarmSystemScheduling {
+    private(set) var scheduleCallCount = 0
+    private var scheduled: Set<MainAlarmID> = []
+
+    func authorizationState() async -> AlarmSystemAuthorizationState { .authorized }
+
+    func requestAuthorization() async throws -> AlarmSystemAuthorizationState { .authorized }
+
+    func scheduleMainAlarm(for plan: AlarmPlan) async throws -> SystemScheduledAlarm {
+        scheduleCallCount += 1
+        let callNumber = scheduleCallCount
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let id = MainAlarmID(rawValue: "delayed-\(plan.id.rawValue)-\(callNumber)")!
+        scheduled.insert(id)
+        return SystemScheduledAlarm(
+            mainAlarmID: id,
+            didFallBackToSystemDefaultSound: false
+        )
+    }
+
+    func cancelMainAlarm(id: MainAlarmID) async throws {
+        scheduled.remove(id)
+    }
+
+    func scheduledMainAlarmIDs() async throws -> Set<MainAlarmID> { scheduled }
+}
+
 private actor FailingAlarmRuntimeStore: AlarmRuntimeStoring {
     var shouldFailStore = false
     private var plans: [AlarmPlanID: AlarmPlan] = [:]
@@ -139,6 +168,74 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         XCTAssertEqual(scheduleCount, 1)
     }
 
+    func testConcurrentSameCommandCoalescesIntoOneSystemAlarm() async throws {
+        let scheduler = DelayedAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        let subject = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: store,
+            recoveryStore: InMemoryAlarmRuntimeStore(),
+            clock: FixedClock(now)
+        )
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "concurrent-same-command")!
+
+        let operations = (0..<8).map { _ in
+            Task { try await subject.confirmAndSchedule(plan, commandID: command) }
+        }
+        var receipts: [AlarmScheduleReceipt] = []
+        for operation in operations {
+            receipts.append(try await operation.value)
+        }
+
+        XCTAssertEqual(Set(receipts).count, 1)
+        XCTAssertEqual(receipts.first?.commandID, command)
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1, "actor reentrancy must not create duplicate system alarms")
+    }
+
+    func testConcurrentDifferentCommandsForSamePlanNeverCreateSecondSystemAlarm() async throws {
+        let scheduler = DelayedAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        let subject = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: store,
+            recoveryStore: InMemoryAlarmRuntimeStore(),
+            clock: FixedClock(now)
+        )
+        let plan = DomainFixtures.makeAlarmPlan()
+        let commands = [
+            CommandID(rawValue: "concurrent-command-a")!,
+            CommandID(rawValue: "concurrent-command-b")!,
+        ]
+
+        let operations = commands.map { command in
+            Task { () -> Result<AlarmScheduleReceipt, AppError> in
+                do {
+                    return .success(try await subject.confirmAndSchedule(plan, commandID: command))
+                } catch let error as AppError {
+                    return .failure(error)
+                } catch {
+                    return .failure(.alarmSchedulingFailed)
+                }
+            }
+        }
+        var results: [Result<AlarmScheduleReceipt, AppError>] = []
+        for operation in operations {
+            results.append(await operation.value)
+        }
+
+        let receipts = results.compactMap { try? $0.get() }
+        let errors = results.compactMap { result -> AppError? in
+            guard case .failure(let error) = result else { return nil }
+            return error
+        }
+        XCTAssertEqual(receipts.count, 1)
+        XCTAssertEqual(errors, [.alarmPlanAlreadyScheduled(plan.id)])
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1, "a competing command must not schedule another alarm")
+    }
+
     func testScheduledPlanRejectsNewCommand() async throws {
         let subject = makeSubject()
         let plan = DomainFixtures.makeAlarmPlan()
@@ -166,6 +263,44 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         )
         let requestCountAfter = await scheduler.requestCallCount
         XCTAssertEqual(requestCountAfter, 1)
+    }
+
+    func testExpiredPlanIsRejectedBeforePermissionOrSystemScheduling() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        await scheduler.setAuthorization(.notDetermined)
+        await scheduler.setRequestResult(.authorized)
+        let subject = makeSubject(scheduler: scheduler)
+        let fixture = DomainFixtures.makeAlarmPlan()
+        let expired = AlarmPlan(
+            id: fixture.id,
+            commitmentID: fixture.commitmentID,
+            eventStartsAt: fixture.eventStartsAt,
+            hardDeadlineAt: fixture.hardDeadlineAt,
+            latestActionAt: fixture.latestActionAt,
+            wakeAt: now,
+            timeZoneIdentifier: fixture.timeZoneIdentifier,
+            reasonSummary: fixture.reasonSummary,
+            ringMode: fixture.ringMode,
+            importantDayProtection: fixture.importantDayProtection,
+            soundPreset: fixture.soundPreset,
+            wakeCheckPolicy: fixture.wakeCheckPolicy,
+            confirmedAt: fixture.confirmedAt
+        )
+
+        do {
+            _ = try await subject.confirmAndSchedule(
+                expired,
+                commandID: CommandID(rawValue: "expired-plan")!
+            )
+            XCTFail("a wake time equal to now is no longer schedulable")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .invalidInput(fieldName: "wakeAt"))
+        }
+
+        let requestCount = await scheduler.requestCallCount
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(requestCount, 0)
+        XCTAssertEqual(scheduleCount, 0)
     }
 
     func testPermissionDeniedAndUnsupportedNeverReturnReceipt() async {
