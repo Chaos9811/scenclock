@@ -23,21 +23,27 @@ reconcile，否则不满足 AGENTS.md 的闹钟安全 Stop Rule。
 - 新增 B 内部 `WakeCheckRecoveryStoring`，保存：
   - `wakeSessionID`；
   - `mainAlarmID`；
-  - `wakeCheckAlarmID`；
+  - 在系统调用前预先确定、之后可查询的 `wakeCheckAlarmID`；
   - `createdAt`；
-  - `state = compensationPending | orphanNeedsAttention`；
+  - `state = schedulingIntent | systemScheduled | compensationPending | orphanNeedsAttention`；
 - 为 B 的 `WakeCheckAlarmScheduling` 增加系统核对能力，AlarmKit 类型仍不得离开 Adapter；
 - 不修改 CoreDomain、Contracts、App Group、capability、entitlement 或签名配置。
 
 ## 3. 事务与恢复语义
 
-1. 系统备用闹钟排程成功、WakeSession 持久化成功：删除对应恢复记录并返回成功；
-2. 系统成功、会话持久化失败：立即幂等取消备用闹钟；
-3. 补偿取消成功：返回 `alarmPersistenceFailed`，相同会话可安全重试；
-4. 补偿取消失败：保存 `orphanNeedsAttention`，阻止该会话再次排程；
-5. App 启动/回前台先核对恢复记录与系统备用闹钟，再允许 Wake Check 操作；
-6. 本地有/系统无时清理已解决记录；本地有/系统有时继续 needsAttention；
-7. 无法写入恢复记录时至少在当前进程内阻止重试，并按 Stop Rule 停止启用 feature flag；不得返回成功。
+1. 调用系统创建备用闹钟前，必须先持久化 `schedulingIntent`，其中包含稳定的
+   `wakeSessionID`、`mainAlarmID` 和预先确定的 `wakeCheckAlarmID`；intent 写入失败时不得调用系统；
+2. 优先让系统 Adapter 使用该预定 ID 创建闹钟，并保证之后能按同一 ID 查询。若真实 SDK 不允许预定
+   ID 或可靠查询，停止实施并以 SDK 证据修订本 CR，不得以进程内返回值填补崩溃窗口；
+3. 系统调用成功后把 intent 推进为 `systemScheduled`，再更新 WakeSession。即使进程在“系统成功”与
+   `systemScheduled`/WakeSession 写入之间崩溃，启动时仍能用已落盘 intent 与预定 ID 查询系统事实；
+4. 系统成功、会话持久化失败：把记录推进为 `compensationPending` 并立即幂等取消备用闹钟；
+5. 补偿取消成功：清理恢复记录并返回 `alarmPersistenceFailed`，相同会话可安全重试；
+6. 补偿取消失败：保存 `orphanNeedsAttention`，阻止该会话再次排程；
+7. App 启动/回前台必须先逐项核对 `schedulingIntent/systemScheduled` 与系统备用闹钟，再允许 Wake Check 操作；
+8. 本地 intent 有/系统无时可清理已解决记录；本地 intent 有/系统有时恢复会话关联或继续 needsAttention；
+9. 无法写入最初 intent 时不得创建系统备用闹钟；无法推进后续记录时按 Stop Rule 保持 feature flag
+   关闭、保留可查询 ID 并停止盲目重试，不得返回成功。
 
 ## 4. 隐私与删除
 
@@ -49,6 +55,9 @@ reconcile，否则不满足 AGENTS.md 的闹钟安全 Stop Rule。
 ## 5. 验证要求
 
 - 系统成功 + 会话持久化失败；
+- intent 成功 + 系统调用成功 + 在任何后续持久化前强杀，重启后通过预定 ID 找回系统闹钟；
+- intent 写入失败时系统排程调用数为 0；
+- 系统调用失败时 intent 的安全清理或 needsAttention；
 - 补偿取消成功与失败；
 - 恢复记录写入失败时当前进程阻止重排；
 - 相同 WakeSession 重试幂等；

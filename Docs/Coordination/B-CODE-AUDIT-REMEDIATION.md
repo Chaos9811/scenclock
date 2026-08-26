@@ -2,7 +2,7 @@
 
 - 日期：2026-08-25
 - 分支：`feature/B-gate5-app-alarmkit-integration-001`
-- 状态：B 安全修复完成；CR-007/CR-008 保持 Proposed；等待 CI 与 A 严格只读复审
+- 状态：A Review 5027109496 的两项 P1 已修复；CR-007/CR-008 保持 Proposed；等待 CI 与 A 严格只读复审
 - 原则：只修改 B 所有模块；A 所有模块和冻结契约只移交，不代改
 
 | # | 原审计项 | Owner | 当前状态 | 证据 / 下一闸门 |
@@ -11,13 +11,13 @@
 | 2 | 旧 PlanRefresh 结果可在 generation 检查前覆盖持久化缓存 | A / LifecycleCore | 待 A 修复 | 需测试 UI 为新状态且重启缓存也保持新 generation |
 | 3 | PlanRefresh `try? load/save` 把损坏缓存当 missing 并可能覆盖 confirmed 数据 | A / LifecycleCore | 待 A 修复 | 需区分 missing/readFailed，读取失败禁止写回 |
 | 4 | AlarmRuntime 首次读取/解码失败后错误缓存空 Snapshot | B / AlarmCore | 已修复 | 同实例 read/decode 失败、修复文件、恢复 Receipt 两项测试通过 |
-| 5 | Analytics 撤回同意写失败后仍读取旧 granted | B / AnalyticsCore | 已修复 | 立即 fail-closed、保留待重试状态、恢复磁盘后写回测试通过 |
+| 5 | Analytics 撤回同意写失败后仍读取旧 granted | B / AnalyticsCore | 已修复 | 私有持久化安全标记先撤销 grant；重建 store 后 recorder 仍不发送，恢复磁盘后可安全写回 |
 | 6 | CoreDomain 合成 Decodable 绕过 ID/Minutes/MorningTemplate 不变量 | A / CoreDomain | 待 A + 契约审查 | 需自定义 decode 并覆盖空 ID、负数、超界及字段组合 |
 | 7 | Wake Check 系统成功、会话持久化失败可遗留重复备用闹钟 | B / WakeSessionCore | CR-007 Proposed | 需批准独立恢复 Schema；feature flag 继续关闭 |
 | 8 | Stop inbox processed tombstone 永久增长 | B / AlarmCore | CR-008 Proposed | 需批准最短保留期；批准前不猜测裁剪窗口 |
 | 9 | CoreLocation continuation 无取消和超时，可能永久挂起 | A / WeatherCore | 待 A 修复与运行时验证 | 需 cancellation handler、单次结束和有限超时 |
 | 10 | Stop inbox `attemptCount + 1` 可在 Int.max 崩溃 | B / AlarmCore | 已修复 | 基线复现 signal 5；加载与运行时双层溢出防护测试通过 |
-| 11 | 过期 AlarmPlan 仍可能请求权限并排程过去时间 | B 最终排程边界 | 已修复 | `wakeAt <= now` 在授权/系统调用前返回 invalidInput |
+| 11 | 过期 AlarmPlan 仍可能请求权限并排程过去时间 | B 最终排程边界 | 已修复 | 保留入口检查，并在授权与 reconcile 后、系统 schedule 前再次校验注入 Clock；两种等待跨期测试均为 0 次 schedule |
 | 12 | SettingsBacking 删除枚举错误被 `try?` 吞成 0 条成功 | A / LifecycleCore | 待 A 修复 | 仅 file-not-found 可返回 0，其他错误必须上抛 |
 | 13 | FakeCalendarProvider 广播器无锁并发访问订阅字典 | A / TestSupport | 待 A 修复 | 文件声明 Owner A；需锁或 actor 化并移除 unchecked Sendable |
 
@@ -36,7 +36,8 @@
 
 ## 当前验证
 
-- `swift test --disable-sandbox`：325 executed / 0 failures / 5 skipped；
+- `swift test --disable-sandbox`：330 executed / 0 failures / 5 skipped；
+- `AlarmPlanCoordinatorTests`：20 executed / 0 failures；`AnalyticsCoreTests`：9 executed / 0 failures；
 - `swift build -c release --disable-sandbox`：通过；
 - `git diff --check`：通过；
 - Xcode/iOS：本轮未重复运行；当前 Codex 进程仍受 SwiftPM/CoreSimulator sandbox 限制，不能记为通过。

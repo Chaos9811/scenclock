@@ -82,6 +82,91 @@ private actor DelayedAlarmSystemScheduler: AlarmSystemScheduling {
     func scheduledMainAlarmIDs() async throws -> Set<MainAlarmID> { scheduled }
 }
 
+private actor SuspendingAlarmSystemScheduler: AlarmSystemScheduling {
+    enum SuspensionPoint {
+        case authorizationRequest
+        case reconciliationQuery
+    }
+
+    private let suspensionPoint: SuspensionPoint
+    private var authorization: AlarmSystemAuthorizationState
+    private var scheduled: Set<MainAlarmID> = []
+    private var authorizationContinuation: CheckedContinuation<AlarmSystemAuthorizationState, Never>?
+    private var reconciliationContinuation: CheckedContinuation<Set<MainAlarmID>, Never>?
+    private var authorizationStartedWaiters: [CheckedContinuation<Void, Never>] = []
+    private var reconciliationStartedWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var requestCallCount = 0
+    private(set) var scheduleCallCount = 0
+
+    init(suspendingAt suspensionPoint: SuspensionPoint) {
+        self.suspensionPoint = suspensionPoint
+        authorization = suspensionPoint == .authorizationRequest ? .notDetermined : .authorized
+    }
+
+    func authorizationState() async -> AlarmSystemAuthorizationState { authorization }
+
+    func requestAuthorization() async throws -> AlarmSystemAuthorizationState {
+        requestCallCount += 1
+        guard suspensionPoint == .authorizationRequest else {
+            authorization = .authorized
+            return .authorized
+        }
+        return await withCheckedContinuation { continuation in
+            authorizationContinuation = continuation
+            let waiters = authorizationStartedWaiters
+            authorizationStartedWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+        }
+    }
+
+    func scheduleMainAlarm(for plan: AlarmPlan) async throws -> SystemScheduledAlarm {
+        scheduleCallCount += 1
+        let id = MainAlarmID(rawValue: "suspended-\(plan.id.rawValue)-\(scheduleCallCount)")!
+        scheduled.insert(id)
+        return SystemScheduledAlarm(
+            mainAlarmID: id,
+            didFallBackToSystemDefaultSound: false
+        )
+    }
+
+    func cancelMainAlarm(id: MainAlarmID) async throws {
+        scheduled.remove(id)
+    }
+
+    func scheduledMainAlarmIDs() async throws -> Set<MainAlarmID> {
+        guard suspensionPoint == .reconciliationQuery else { return scheduled }
+        return await withCheckedContinuation { continuation in
+            reconciliationContinuation = continuation
+            let waiters = reconciliationStartedWaiters
+            reconciliationStartedWaiters.removeAll()
+            waiters.forEach { $0.resume() }
+        }
+    }
+
+    func waitUntilAuthorizationRequestStarts() async {
+        if authorizationContinuation != nil { return }
+        await withCheckedContinuation { authorizationStartedWaiters.append($0) }
+    }
+
+    func resumeAuthorization(with result: AlarmSystemAuthorizationState) {
+        authorization = result
+        let continuation = authorizationContinuation
+        authorizationContinuation = nil
+        continuation?.resume(returning: result)
+    }
+
+    func waitUntilReconciliationQueryStarts() async {
+        if reconciliationContinuation != nil { return }
+        await withCheckedContinuation { reconciliationStartedWaiters.append($0) }
+    }
+
+    func resumeReconciliation(with ids: Set<MainAlarmID> = []) {
+        let continuation = reconciliationContinuation
+        reconciliationContinuation = nil
+        continuation?.resume(returning: ids)
+    }
+}
+
 private actor FailingAlarmRuntimeStore: AlarmRuntimeStoring {
     var shouldFailStore = false
     private var plans: [AlarmPlanID: AlarmPlan] = [:]
@@ -301,6 +386,94 @@ final class AlarmPlanCoordinatorTests: XCTestCase {
         let scheduleCount = await scheduler.scheduleCallCount
         XCTAssertEqual(requestCount, 0)
         XCTAssertEqual(scheduleCount, 0)
+    }
+
+    func testPlanExpiringWhileAuthorizationRequestWaitsNeverSchedules() async throws {
+        let scheduler = SuspendingAlarmSystemScheduler(suspendingAt: .authorizationRequest)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let clock = ManualClock(startingAt: plan.wakeAt.addingTimeInterval(-60))
+        let subject = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: FailingAlarmRuntimeStore(),
+            recoveryStore: InMemoryAlarmRuntimeStore(),
+            clock: clock
+        )
+        let operation = Task {
+            try await subject.confirmAndSchedule(
+                plan,
+                commandID: CommandID(rawValue: "expires-during-authorization")!
+            )
+        }
+
+        await scheduler.waitUntilAuthorizationRequestStarts()
+        clock.set(plan.wakeAt)
+        await scheduler.resumeAuthorization(with: .authorized)
+
+        do {
+            _ = try await operation.value
+            XCTFail("a plan that expires while authorization waits must not schedule")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .invalidInput(fieldName: "wakeAt"))
+        }
+        let requestCount = await scheduler.requestCallCount
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(requestCount, 1)
+        XCTAssertEqual(scheduleCount, 0)
+    }
+
+    func testPlanExpiringWhileReconciliationWaitsNeverSchedules() async throws {
+        let scheduler = SuspendingAlarmSystemScheduler(suspendingAt: .reconciliationQuery)
+        let plan = DomainFixtures.makeAlarmPlan()
+        let clock = ManualClock(startingAt: plan.wakeAt.addingTimeInterval(-60))
+        let subject = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: FailingAlarmRuntimeStore(),
+            recoveryStore: InMemoryAlarmRuntimeStore(),
+            clock: clock
+        )
+        let operation = Task {
+            try await subject.confirmAndSchedule(
+                plan,
+                commandID: CommandID(rawValue: "expires-during-reconcile")!
+            )
+        }
+
+        await scheduler.waitUntilReconciliationQueryStarts()
+        clock.set(plan.wakeAt)
+        await scheduler.resumeReconciliation()
+
+        do {
+            _ = try await operation.value
+            XCTFail("a plan that expires while reconcile waits must not schedule")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .invalidInput(fieldName: "wakeAt"))
+        }
+        let requestCount = await scheduler.requestCallCount
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(requestCount, 0)
+        XCTAssertEqual(scheduleCount, 0)
+    }
+
+    func testExpiredPlanWithSameCommandReturnsDurableReceiptWithoutRescheduling() async throws {
+        let scheduler = FakeAlarmSystemScheduler()
+        let store = FailingAlarmRuntimeStore()
+        let plan = DomainFixtures.makeAlarmPlan()
+        let command = CommandID(rawValue: "expired-idempotent-receipt")!
+        let clock = ManualClock(startingAt: plan.wakeAt.addingTimeInterval(-60))
+        let subject = AlarmPlanCoordinator(
+            scheduler: scheduler,
+            store: store,
+            recoveryStore: InMemoryAlarmRuntimeStore(),
+            clock: clock
+        )
+
+        let original = try await subject.confirmAndSchedule(plan, commandID: command)
+        clock.set(plan.wakeAt)
+        let restored = try await subject.confirmAndSchedule(plan, commandID: command)
+
+        XCTAssertEqual(restored, original)
+        let scheduleCount = await scheduler.scheduleCallCount
+        XCTAssertEqual(scheduleCount, 1)
     }
 
     func testPermissionDeniedAndUnsupportedNeverReturnReceipt() async {

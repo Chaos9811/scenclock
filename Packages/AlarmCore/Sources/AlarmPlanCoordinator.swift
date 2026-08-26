@@ -150,6 +150,12 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
             return existingReceipt
         }
 
+        // Authorization UI and reconcile both suspend. Re-check at the final system boundary so
+        // a plan that expired while either operation waited can never reach AlarmKit scheduling.
+        guard plan.wakeAt > clock.now() else {
+            throw AppError.invalidInput(fieldName: "wakeAt")
+        }
+
         let systemAlarm: SystemScheduledAlarm
         do {
             systemAlarm = try await scheduler.scheduleMainAlarm(for: plan)
