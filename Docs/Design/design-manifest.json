@@ -1,0 +1,189 @@
+{
+  "snapshotDate": "2026-09-03",
+  "status": "visual-reference-not-implementation-approval",
+  "figmaFileKey": "cl4rUR5r9QoEtQgfqFvIs5",
+  "preferredNodeId": "142:2",
+  "baseRepositoryCommit": "2cd0b9168d80925939e398ab296e4a2609ee60a7",
+  "entries": [
+    {
+      "slug": "01-calendar-permission",
+      "title": "日历授权引导",
+      "group": "main",
+      "figmaNodeId": "47:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=47-2",
+      "image": "images/01-calendar-permission.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "02-preparation-time",
+      "title": "准备时间设置",
+      "group": "main",
+      "figmaNodeId": "55:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=55-2",
+      "image": "images/02-preparation-time.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "03-tomorrow-empty",
+      "title": "明天首页 · 首次空状态",
+      "group": "main",
+      "figmaNodeId": "61:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=61-2",
+      "image": "images/03-tomorrow-empty.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "04-add-commitment",
+      "title": "添加明天的重要安排",
+      "group": "main",
+      "figmaNodeId": "66:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=66-2",
+      "image": "images/04-add-commitment.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "05-confirm-plan",
+      "title": "确认明早计划",
+      "group": "main",
+      "figmaNodeId": "70:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=70-2",
+      "image": "images/05-confirm-plan.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "06-alarm-scheduled",
+      "title": "明天首页 · 闹钟设置成功",
+      "group": "main",
+      "figmaNodeId": "74:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=74-2",
+      "image": "images/06-alarm-scheduled.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "07-cat-final-natural-tail",
+      "title": "最终回头猫 · 自然尾巴搭卡",
+      "group": "main",
+      "figmaNodeId": "142:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=142-2",
+      "image": "images/07-cat-final-natural-tail.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "08-tomorrow-suggested",
+      "title": "明天首页 · 初始建议态",
+      "group": "archive",
+      "figmaNodeId": "34:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=34-2",
+      "image": "images/08-tomorrow-suggested.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "09-journal-calendar-home",
+      "title": "明天首页 · 手帐日历版",
+      "group": "archive",
+      "figmaNodeId": "78:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=78-2",
+      "image": "images/09-journal-calendar-home.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "10-golden-retriever-home",
+      "title": "明天首页 · 金毛陪伴版",
+      "group": "archive",
+      "figmaNodeId": "84:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=84-2",
+      "image": "images/10-golden-retriever-home.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "11-looking-back-cat-home",
+      "title": "明天首页 · 回头猫咪版",
+      "group": "archive",
+      "figmaNodeId": "88:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=88-2",
+      "image": "images/11-looking-back-cat-home.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "12-cat-option-a",
+      "title": "回头猫 · 方案 A · 尾巴沉入背景",
+      "group": "archive",
+      "figmaNodeId": "92:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=92-2",
+      "image": "images/12-cat-option-a.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "13-calendar-cat-alarm",
+      "title": "响铃概念 · 日历桌面立体猫版",
+      "group": "archive",
+      "figmaNodeId": "94:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=94-2",
+      "image": "images/13-calendar-cat-alarm.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "14-calendar-popsicle-alarm",
+      "title": "响铃概念 · 日历桌面冰棒版",
+      "group": "archive",
+      "figmaNodeId": "99:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=99-2",
+      "image": "images/14-calendar-popsicle-alarm.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "15-calendar-dog-alarm",
+      "title": "响铃概念 · 日历桌面金毛版",
+      "group": "archive",
+      "figmaNodeId": "99:72",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=99-72",
+      "image": "images/15-calendar-dog-alarm.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "16-calendar-monochrome-popsicle",
+      "title": "响铃概念 · 日历桌面黑白棒冰版",
+      "group": "archive",
+      "figmaNodeId": "102:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=102-2",
+      "image": "images/16-calendar-monochrome-popsicle.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "17-siamese-cat-alarm",
+      "title": "响铃概念 · 暹罗猫陪伴版",
+      "group": "archive",
+      "figmaNodeId": "134:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=134-2",
+      "image": "images/17-siamese-cat-alarm.png",
+      "width": 393,
+      "height": 852
+    },
+    {
+      "slug": "18-style-board",
+      "title": "BingBang 风格参考板",
+      "group": "reference",
+      "figmaNodeId": "2:2",
+      "figmaUrl": "https://www.figma.com/design/cl4rUR5r9QoEtQgfqFvIs5?node-id=2-2",
+      "image": "images/18-style-board.png",
+      "width": 1600,
+      "height": 2596
+    }
+  ]
+}
