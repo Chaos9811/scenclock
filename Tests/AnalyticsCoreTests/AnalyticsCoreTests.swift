@@ -1,5 +1,6 @@
 import AnalyticsCore
 import CoreDomain
+import Foundation
 import XCTest
 
 private actor StubDeletionParticipant: AppDataDeletionParticipant {
@@ -57,6 +58,120 @@ final class AnalyticsCoreTests: XCTestCase {
         XCTAssertEqual(result.status, .succeeded)
         XCTAssertEqual(result.deletedRecordCount, 1)
         XCTAssertEqual(reset, .notRequested)
+    }
+
+    func testFailedConsentRevocationIsImmediatelyFailClosedAndRetriesPersistence() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AnalyticsConsentRetry-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700],
+                ofItemAtPath: directory.path
+            )
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let fileURL = directory.appendingPathComponent("analytics-consent.json")
+        let store = JSONFileAnalyticsConsentStore(fileURL: fileURL)
+        await store.setConsent(.granted)
+        let initiallyGranted = await store.currentConsent()
+        XCTAssertEqual(initiallyGranted, .granted)
+
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o500],
+            ofItemAtPath: directory.path
+        )
+        await store.setConsent(.denied)
+
+        let effectiveAfterFailedRevocation = await store.currentConsent()
+        XCTAssertEqual(
+            effectiveAfterFailedRevocation,
+            .denied,
+            "failed revocation persistence must immediately stop analytics in this process"
+        )
+        let currentProcessSink = InMemoryAnalyticsSink()
+        let currentProcessRecorder = ConsentGatedAnalyticsRecorder(
+            consent: store,
+            sink: currentProcessSink
+        )
+        await currentProcessRecorder.record(.alarmTriggered, context: .empty)
+        let currentProcessRecords = await currentProcessSink.records
+        XCTAssertTrue(currentProcessRecords.isEmpty)
+
+        let canonicalWhileWriteIsBlocked = try JSONDecoder().decode(
+            AnalyticsConsent.self,
+            from: Data(contentsOf: fileURL)
+        )
+        XCTAssertEqual(
+            canonicalWhileWriteIsBlocked,
+            .granted,
+            "the fixture must prove the canonical denial write really failed"
+        )
+
+        let restartedStore = JSONFileAnalyticsConsentStore(fileURL: fileURL)
+        let restartedSink = InMemoryAnalyticsSink()
+        let restartedRecorder = ConsentGatedAnalyticsRecorder(
+            consent: restartedStore,
+            sink: restartedSink
+        )
+        await restartedRecorder.record(.alarmTriggered, context: .empty)
+        let restartedRecords = await restartedSink.records
+        XCTAssertTrue(
+            restartedRecords.isEmpty,
+            "a recreated store must not reactivate the stale persisted grant"
+        )
+        let restartedConsent = await restartedStore.currentConsent()
+        XCTAssertEqual(restartedConsent, .denied)
+
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directory.path
+        )
+        let effectiveAfterRetry = await store.currentConsent()
+        XCTAssertEqual(effectiveAfterRetry, .denied)
+        let persistedAfterRetry = await JSONFileAnalyticsConsentStore(fileURL: fileURL)
+            .currentConsent()
+        XCTAssertEqual(persistedAfterRetry, .denied)
+    }
+
+    func testPersistedGrantWithoutSafetyMarkerIsFailClosed() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AnalyticsConsentLegacy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("analytics-consent.json")
+        try JSONEncoder().encode(AnalyticsConsent.granted).write(to: fileURL, options: .atomic)
+
+        let store = JSONFileAnalyticsConsentStore(fileURL: fileURL)
+        let sink = InMemoryAnalyticsSink()
+        let recorder = ConsentGatedAnalyticsRecorder(consent: store, sink: sink)
+        await recorder.record(.alarmTriggered, context: .empty)
+
+        let records = await sink.records
+        XCTAssertTrue(records.isEmpty)
+        let effectiveConsent = await store.currentConsent()
+        XCTAssertEqual(effectiveConsent, .notRequested)
+    }
+
+    func testJSONConsentDeletionRemovesGrantAndSafetyMarker() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AnalyticsConsentDeletion-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("analytics-consent.json")
+        let store = JSONFileAnalyticsConsentStore(fileURL: fileURL)
+        await store.setConsent(.granted)
+        let granted = await store.currentConsent()
+        XCTAssertEqual(granted, .granted)
+
+        let result = await store.deleteAllOwnedData()
+        let restartedConsent = await JSONFileAnalyticsConsentStore(fileURL: fileURL).currentConsent()
+        let remainingFiles = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+
+        XCTAssertEqual(result.status, .succeeded)
+        XCTAssertEqual(result.deletedRecordCount, 1)
+        XCTAssertEqual(restartedConsent, .notRequested)
+        XCTAssertTrue(remainingFiles.isEmpty)
     }
 
     func testScheduledAlarmDeletionRequiresExplicitConfirmation() async throws {

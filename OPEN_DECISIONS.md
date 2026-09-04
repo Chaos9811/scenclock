@@ -5,8 +5,8 @@
 
 | # | 事项 | 影响范围 | 当前处理 | 责任方 / 解除条件 |
 |---|------|----------|----------|--------------------|
-| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | 根 Package.swift 聚合 16 模块（ADR-0000）；App/ 仅留 README 占位。2026-08-22 Gate 5 再核对：仍无完整 Xcode，已起草 CR-003，批准前不改公共配置 | 安装完整 Xcode + A 批准 CR-003 后，由 B 走独立集成 PR |
-| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 2026-08-22 已从 macOS 26.5 SDK 的 iOSSupport 读取 AlarmKit 6.3.2 接口并记录授权/排程/取消/查询签名；该接口明确 macCatalyst unavailable，本机仍无 iPhoneOS SDK/真机，故不实现或宣称真实 Adapter | 完整 Xcode iPhoneOS SDK 编译 + 真机证据 → 实现 Adapter 并回填 B 侧 ADR |
+| OD-01 | Xcode workspace 与 App target 装配需在 macOS 完成（B 在 macOS 开发） | App/ 装配、真机构建 | CR-003 已由 A review `5000111385` 批准；Xcode 26.6、iPhoneOS/Simulator 26.5 SDK 与 iOS 26.5 runtime 已安装。当前合并后源码的 project/list、Simulator generic build、iPhoneOS 无签名 build 与非空 iOS test target build-for-testing 均通过；当前进程仍无法连接 CoreSimulator/CoreDevice XPC，不能声称 XCTest 已执行或 App 已安装/启动 | 最新 Draft PR CI 全绿；在可连接 CoreSimulator 的 Xcode 会话执行 test/install/launch，并连接受信任真机补证据 |
+| OD-02 | AlarmKit 实际能力未验证（自定义声音、多闹钟共存、强杀恢复） | B 全部闹钟模块、ADR-0002 | 已从 iPhoneOS26.5 SDK 核对 API 并实现真实 Adapter；新增框架中性 AlarmKit client 与 11 个 iOS contract tests，Simulator/iPhoneOS SDK typecheck 通过。A review `5001652402` 已批准 daily Snooze = 9 分钟；系统 Snooze、响铃、Stop、声音与恢复仍 Not run | 在可用 Simulator/真机运行 iOS target；完成授权、真实 ID、响铃、取消、停止、9 分钟 Snooze、声音回退和恢复矩阵 |
 | OD-03 | Wake Check 第二闹钟机制未通过真机验证 | ADR-0002、Configuration flag | feature flag 默认关闭；Receipt.wakeCheck 报告 behindFeatureFlagDisabled | B1 验证后由产品批准开启 |
 | OD-04 | Liquid Glass / iOS 26 UI API 可用性未验证 | DesignSystem、MotionScenes（B）与 Tomorrow/Confirmation（A）的视觉实现 | 骨架只依赖 SwiftUI 通用 API；具体 Glass API 使用待真机/SDK 文档核对后增量引入 | 各自 Owner 在实现 PR 中附 SDK 证据 |
 | OD-05 | “前一晚自动准备”的后台刷新能力是 best-effort | PlanRefreshCoordinator（A） | 不得把 best-effort 描述为可靠；刷新失败不影响已排程闹钟 | A1/A3 阶段给出刷新策略 ADR |
@@ -16,12 +16,13 @@
 | OD-09 | ~~git 提交者身份未配置~~ 已解除（2026-08-17） | 提交历史 | 已采用 GitHub 身份，继续使用 `git -c` 内联方式，不修改全局 config | 见“已解除” |
 | OD-10 | ~~本机无 Swift 工具链~~ 已解除（2026-08-17） | 全部测试 | Swift 6.3.3 已装（Windows），swift build/test 全绿 | 见“已解除” |
 | OD-11 | ~~双端环境差异~~ **已解除（2026-08-21）** | 合同测试复验、构建脚本 | macOS 侧正式 swift test 已在 GitHub Actions（Xcode 16.4）全绿，详见“已解除” | 见“已解除” |
-| OD-12 | EventKitCalendarProvider 的 iOS 26 Live client 尚未在 Mac 编译/运行 | CalendarCore 真实数据链路；App 在系统证据前不得声称可用 | 2026-08-23 已依据 Apple 官方文档实现跨平台 Provider、iOS 条件编译 Live client、Full Access/occurrence/变化流映射与合同测试；不修改冻结协议 | B 在完整 Xcode/iOS 26 SDK 上编译并执行 CR-005 Simulator/真机矩阵；证据通过后 ADR-0007 转 Accepted |
+| OD-12 | EventKitCalendarProvider 的 iOS 26 Live client 尚未在 Simulator/真机运行 | CalendarCore 真实数据链路；App 在系统证据前不得声称可用 | Provider 已在 iPhoneSimulator/iPhoneOS 26.5 编译并装配进 App；合同测试与 iOS App integration tests 已 build-for-testing。系统 Full Access、事件读取、变化通知与权限弹窗行为仍 Not run | B 在可连接 CoreSimulator/真机的环境执行 CR-005 系统矩阵；证据通过后 ADR-0007 转 Accepted |
 | OD-13 | A1 契约的 Commitment 无“日历优先级”字段，A2 排序暂不消费该因子 | CommitmentSelection 评分规则 | 评分只用已有字段（手动标记/关键词/接受状态/地点链接/模板匹配/时间次序）；若产品要求优先级参与排序，需 CR 扩展 Commitment | 产品提出需求时发起 CR |
-| OD-14 | WeatherKit Live client 尚未在签名 iOS 26 App/真机验证；中国区数据、配额与 alert 覆盖未知（关联 OD-08） | WeatherCore 真实数据链路；失败时必须隐藏建议 | 2026-08-23 已实现注入 Clock 的 Provider、hourly 映射、iOS 26 MKGeocodingRequest 固定城市与一次性当前位置 Live client、合同测试；不保存坐标轨迹，系统错误统一降级 | B 按 CR-005 配置 WeatherKit capability 与权限文案，在完整 Xcode/Simulator/真机验证；阈值与 alert 覆盖另行产品批准 |
+| OD-14 | WeatherKit Live client 尚未在签名 iOS 26 App/真机验证；中国区数据、配额与 alert 覆盖未知（关联 OD-08） | WeatherCore 真实数据链路；失败时必须隐藏建议 | Provider 已装配进 unsigned App，非空位置权限文案和显式授权入口已加入；固定城市 0 次权限请求的 iOS test 已 build-for-testing。不保存坐标轨迹，系统错误统一降级；本机 0 signing identity，未凭猜测提交 capability/entitlement | 在具备真实签名配置时核对并启用 WeatherKit capability，完成 Simulator/真机系统矩阵；阈值与 alert 覆盖另行产品批准 |
 | OD-15 | ~~SwiftData 持久化适配器缓行~~ **已解除（2026-08-22，CR-002）** | — | 详见“已解除” | 见“已解除” |
 | OD-16 | A4 的 SwiftUI 视图层无法在 Windows 交付（工具链无 SwiftUI 模块，swiftc -typecheck 已证实）；本次只交付展示层领域模型与测试 | Onboarding/Tomorrow/Confirmation Feature 的视图、Preview、无障碍视觉验证 | State/Action/Service 展示层已交付并测试（PLAN_TO_ALARM_HANDOFF.md 记录交接语义）；不发明私有替代 API（Stop rules） | macOS 侧（A 在 B5 前或 B 协助）补薄视图层绑定 State/Action，并附 Preview/无障碍证据 |
 | OD-17 | ~~同名类型债务~~ **已解除（2026-08-22，CR-001 实施完成）** | — | 详见“已解除” | 见“已解除” |
+| OD-18 | 自定义 AlarmKit Stop Intent 的共享容器与系统行为尚无 Simulator/真机证据 | AlarmCore / WakeSessionCore / App 生命周期 / 删除协调 | A review `5008851756` 已批准 CR-006；PR #4 已实施独立 `alarm-stop-inbox-v1.json`、稳定 ID、唯一 Receipt/WakeSession 查询、reconcile 后 drain、重启恢复、幂等、删除 participant 和隐私测试；未修改 Contracts、A 模块、既有 snapshots、App Group 或 entitlement；自定义 Stop Intent 保持关闭 | 在可连接 Simulator/真机的宿主 Xcode 会话实际执行 iOS XCTest，并证明 Intent 进程可访问同一容器及系统 Stop 独立成功后再启用 |
 
 ## 已解除
 

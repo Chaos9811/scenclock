@@ -5,7 +5,39 @@ public protocol WakeSessionRuntimeStoring: WakeSessionStoring {
     func deleteAllWakeSessions() async throws -> Int
 }
 
-public actor InMemoryWakeSessionStore: WakeSessionRuntimeStoring {
+/// CR-006 的 B-owned 只读查询边界；不修改 CoreDomain 的 WakeSessionStoring。
+public protocol WakeSessionMainAlarmQuerying: Sendable {
+    func loadWakeSessions(mainAlarmID: MainAlarmID) async throws -> [WakeSession]
+}
+
+public enum WakeSessionResolution: Hashable, Sendable {
+    case missing
+    case unique(WakeSession)
+    case ambiguous
+}
+
+public protocol WakeSessionResolving: Sendable {
+    func resolveWakeSession(mainAlarmID: MainAlarmID) async throws -> WakeSessionResolution
+}
+
+public struct WakeSessionRuntimeResolver: WakeSessionResolving {
+    private let store: any WakeSessionMainAlarmQuerying
+
+    public init(store: any WakeSessionMainAlarmQuerying) {
+        self.store = store
+    }
+
+    public func resolveWakeSession(mainAlarmID: MainAlarmID) async throws -> WakeSessionResolution {
+        let matches = try await store.loadWakeSessions(mainAlarmID: mainAlarmID)
+        switch matches.count {
+        case 0: return .missing
+        case 1: return .unique(matches[0])
+        default: return .ambiguous
+        }
+    }
+}
+
+public actor InMemoryWakeSessionStore: WakeSessionRuntimeStoring, WakeSessionMainAlarmQuerying {
     private var sessions: [WakeSessionID: WakeSession] = [:]
 
     public init() {}
@@ -21,6 +53,12 @@ public actor InMemoryWakeSessionStore: WakeSessionRuntimeStoring {
 
     public func load(wakeSessionID: WakeSessionID) async throws -> WakeSession? { sessions[wakeSessionID] }
 
+    public func loadWakeSessions(mainAlarmID: MainAlarmID) async throws -> [WakeSession] {
+        sessions.values
+            .filter { $0.mainAlarmID == mainAlarmID }
+            .sorted { $0.id.rawValue < $1.id.rawValue }
+    }
+
     public func deleteAllWakeSessions() async throws -> Int {
         let count = sessions.count
         sessions.removeAll()
@@ -28,7 +66,7 @@ public actor InMemoryWakeSessionStore: WakeSessionRuntimeStoring {
     }
 }
 
-public actor JSONFileWakeSessionStore: WakeSessionRuntimeStoring {
+public actor JSONFileWakeSessionStore: WakeSessionRuntimeStoring, WakeSessionMainAlarmQuerying {
     private struct Snapshot: Codable { var sessions: [String: WakeSession] = [:] }
 
     private let fileURL: URL
@@ -39,9 +77,13 @@ public actor JSONFileWakeSessionStore: WakeSessionRuntimeStoring {
 
     private func loadIfNeeded() throws {
         guard !hasLoaded else { return }
-        defer { hasLoaded = true }
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
-        snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            hasLoaded = true
+            return
+        }
+        let restored = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
+        snapshot = restored
+        hasLoaded = true
     }
 
     private func persist(_ next: Snapshot) throws {
@@ -71,6 +113,13 @@ public actor JSONFileWakeSessionStore: WakeSessionRuntimeStoring {
     public func load(wakeSessionID: WakeSessionID) async throws -> WakeSession? {
         try loadIfNeeded()
         return snapshot.sessions[wakeSessionID.rawValue]
+    }
+
+    public func loadWakeSessions(mainAlarmID: MainAlarmID) async throws -> [WakeSession] {
+        try loadIfNeeded()
+        return snapshot.sessions.values
+            .filter { $0.mainAlarmID == mainAlarmID }
+            .sorted { $0.id.rawValue < $1.id.rawValue }
     }
 
     public func deleteAllWakeSessions() async throws -> Int {

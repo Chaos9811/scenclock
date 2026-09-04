@@ -103,25 +103,42 @@
   - 每个适配器附真机/SDK 证据（不得凭记忆发明 API）。
 - 出口验收：适配器合同测试与 Fake 版本同套件通过；
   unavailable 路径不影响已排程闹钟（mustNotCancelScheduledAlarm 断言）。
-- 状态：**A/B 均进行中，Gate 5 仍 Blocked（2026-08-23）**。
-  - 已从 MacOSX26.5 SDK 的 iOSSupport 读取 AlarmKit 6.3.2 声明，确认授权、排程、取消、
-    系统 ID/状态查询、单一 secondary action 与声音类型；见 `Docs/Spike/AlarmKitCapability.md`。
-  - `AlarmPlanCoordinator` 已强化为正式确认取得权限后先 reconcile；stale Receipt、local/system
-    mismatch、持久化 orphan 与重启恢复测试已新增。
-  - 本机没有完整 Xcode、iPhoneOS/Simulator SDK 或真机；真实 Adapter、App build 和真机证据
-    按 Stop Rule 阻塞，不能把 Gate 5 标记为通过。
-  - 公共 App target / entitlement / workspace 集成已起草 CR-003，等待 A 批准后走独立集成 PR。
-  - PR #3 只交付纯 Swift 安全子集；A 对精确最新 head 最终复审 Approve 且该 head CI 全绿后
-    可以先合入 main，不等待 CR-003 后续集成 PR 的 Simulator/真机证据。PR #3 合入不代表
-    Gate 5 通过；真实系统集成与设备证据仍由 CR-003 独立交付。
-  - B Draft PR #4 已实现 AlarmKit Adapter 并取得 iOS 26.5 generic build；A 在 head
-    `bd8db66c…` 提交 Request changes review `5001652402`，阻塞项为 CR-004 可靠 Stop 事件
-    inbox/幂等语义与 iOS Adapter 合同测试 target。A 同一 review 正式批准 daily Snooze = 9 分钟。
-  - A 分支 `feature/A-gate5-eventkit-weatherkit-001` 已实现 EventKit/WeatherKit 的框架中性
-    Provider、iOS 26 条件编译 Live client、错误边界和合同/生命周期集成测试；由于本机无 Xcode，
-    iOS 编译与系统行为仍 Not run。
-  - A 发起 CR-005，要求 B 的 App 集成 PR 装配两个 Provider、最小权限文案与 WeatherKit
-    capability；CR-005 获 B Approve 前不修改 App/Configuration。
+- 状态：**A/B 集成进行中，Gate 5 仍 Blocked（2026-08-25）**。
+  - PR #3 已获 A 最终 Approve、CI run #17 全绿并合入 main `10215c2f…`；该合并只交付
+    纯 Swift 安全子集，不代表 Gate 5 通过。
+  - 已安装 Xcode 26.6，并从 iPhoneOS/iPhoneSimulator 26.5 SDK 核对 AlarmKit 声明；真实
+    `AlarmKitSystemScheduler` 已接入 B 的 iOS App scaffold，只有 AlarmCore Adapter 导入
+    AlarmKit/AppIntents。daily Snooze 固定 9 分钟由 A review `5001652402` 批准。
+  - `AlarmPlanCoordinator` 在正式确认取得权限后先 reconcile；stale Receipt、local/system
+    mismatch、持久化 orphan、重启恢复和同 commandID 幂等测试已覆盖。
+  - CR-003 最小公共集成边界由 A review `5000111385` 批准；B Draft PR #4 head
+    `d73faeda…` 含 iOS 26+ target/project/workspace/shared scheme、AlarmKit Adapter、非空
+    `ScenClockTests` target 和 11 个 Adapter contract cases。
+  - CR-004 最小协调边界由 A review `5002834075` 批准；CR-006 最小 Schema/查询边界由 A review
+    `5008851756` 批准。B 已在 PR #4 实施独立 `alarm-stop-inbox-v1.json`、稳定 ID、唯一 Receipt/
+    WakeSession 解析、reconcile 后 drain、重启恢复、幂等、deletion participant 与隐私测试；未修改
+    Contracts、既有 Alarm/Wake Snapshot、App Group 或 entitlement。自定义 Stop Intent 仍关闭，
+    待 Simulator/真机证明共享容器和系统 Stop 行为。
+  - A 的 PR #5 已经 B review `5004680276` Approve 并合入 main `2cd0b916…`；其
+    EventKit/WeatherKit Provider、合同测试和 PlanRefresh 集成测试现为新 main 的事实。
+    B 已在 Xcode 26.6 / Swift 6.3.3 下完成两个 Live client 的 iPhoneSimulator/iPhoneOS 26.5
+    Swift 6 条件编译复审。
+  - CR-005 最小 App/Configuration 集成边界由 B review `5004680276` 正式批准；B 正在 PR #4
+    装配真实 Provider、权限文案、reconcile-first 生命周期顺序和单次日历变化监听。
+  - A review `5007821573` 的唯一 P2 已在 B 工作树修复：全部六类刷新触发不再静默丢弃，日历授权、
+    固定城市和当前位置动作成功后进入唯一 PlanRefreshCoordinator；新增 iOS AppContainer 测试断言
+    每次动作只刷新一次，且该路径没有 Alarm 排程/取消入口。等待新 head CI 与 A 复审。
+  - A review `5010198579` 的 P1/P2 已在 B 工作树修复：Stop drain completion 现在保留 reconcile
+    mismatch，仍先安全 drain、再让生命周期报告失败并继续 PlanRefresh；WakeSession JSON 首次读/解码
+    失败不再缓存空快照，同一 store 修复文件后可用稳定 eventID/commandID 自愈重试。等待新 head CI
+    与 A 严格只读复审。
+  - Apple 官方 SDK/工程配置要求非空 `NSAlarmKitUsageDescription`、
+    `NSCalendarsFullAccessUsageDescription`、`NSLocationWhenInUseUsageDescription`；不提交 Team ID、
+    证书、profile、UDID 或账户信息，也不猜测未在当前 SDK/签名环境验证的 capability。
+  - 合并后源码已通过 `xcodebuild -list`、iPhoneSimulator 26.5 Debug generic build、iPhoneOS
+    26.5 Release arm64 无签名 build 与 `ScenClockTests` build-for-testing；19 个 iOS tests 已进入
+    scheme，但当前进程无法连接 CoreSimulator XPC，故实际执行、App 安装/启动和权限弹窗均
+    **Not run**。AlarmKit 响铃、停止、Snooze、锁屏、自定义声音和恢复仍为真机 Not run。
 
 ## Gate 6 — Release Reliability（发布可靠性）
 

@@ -41,12 +41,21 @@ public struct AlarmCancellationReceipt: Hashable, Sendable {
 
 /// confirm/schedule/cancel/reconcile 的唯一业务协调器。
 public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
+    private struct InFlightConfirmation {
+        let token: UUID
+        let commandID: CommandID
+        let task: Task<AlarmScheduleReceipt, Error>
+    }
+
     private let scheduler: any AlarmSystemScheduling
     private let store: any AlarmRuntimeStoring
     private let recoveryStore: any AlarmRecoveryStoring
     private let clock: any ClockProviding
     /// 即使恢复记录落盘失败，也在当前进程内阻止盲目重试。
     private var volatileOrphans: [CommandID: AlarmRecoveryRecord] = [:]
+    /// Swift actor 在 await 处允许重入；显式合并同一计划的确认事务，避免两个调用都在
+    /// Receipt 落盘前观察到“尚未排程”并各自创建系统闹钟。
+    private var inFlightConfirmations: [AlarmPlanID: InFlightConfirmation] = [:]
 
     public init(
         scheduler: any AlarmSystemScheduling,
@@ -64,6 +73,42 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
         _ plan: AlarmPlan,
         commandID: CommandID
     ) async throws -> AlarmScheduleReceipt {
+        if let inFlight = inFlightConfirmations[plan.id] {
+            guard inFlight.commandID == commandID else {
+                throw AppError.alarmPlanAlreadyScheduled(plan.id)
+            }
+            return try await awaitConfirmation(inFlight, alarmPlanID: plan.id)
+        }
+
+        let token = UUID()
+        let task = Task {
+            try await performConfirmAndSchedule(plan, commandID: commandID)
+        }
+        let inFlight = InFlightConfirmation(
+            token: token,
+            commandID: commandID,
+            task: task
+        )
+        inFlightConfirmations[plan.id] = inFlight
+        return try await awaitConfirmation(inFlight, alarmPlanID: plan.id)
+    }
+
+    private func awaitConfirmation(
+        _ inFlight: InFlightConfirmation,
+        alarmPlanID: AlarmPlanID
+    ) async throws -> AlarmScheduleReceipt {
+        defer {
+            if inFlightConfirmations[alarmPlanID]?.token == inFlight.token {
+                inFlightConfirmations.removeValue(forKey: alarmPlanID)
+            }
+        }
+        return try await inFlight.task.value
+    }
+
+    private func performConfirmAndSchedule(
+        _ plan: AlarmPlan,
+        commandID: CommandID
+    ) async throws -> AlarmScheduleReceipt {
         let existingReceipt: AlarmScheduleReceipt?
         do {
             existingReceipt = try await store.loadReceipt(alarmPlanID: plan.id)
@@ -77,6 +122,13 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
             throw error
         } catch {
             throw AppError.alarmPersistenceFailed
+        }
+
+        // Existing durable receipts keep their idempotent recovery path. A new system alarm,
+        // however, must still be in the future at the final runtime boundary; a confirmation
+        // screen may have remained open past its originally valid wake time.
+        if existingReceipt == nil, plan.wakeAt <= clock.now() {
+            throw AppError.invalidInput(fieldName: "wakeAt")
         }
 
         try await ensureAuthorization()
@@ -96,6 +148,12 @@ public actor AlarmPlanCoordinator: AlarmPlanCommanding, AlarmReconciling {
                 throw AppError.alarmPlanAlreadyScheduled(plan.id)
             }
             return existingReceipt
+        }
+
+        // Authorization UI and reconcile both suspend. Re-check at the final system boundary so
+        // a plan that expired while either operation waited can never reach AlarmKit scheduling.
+        guard plan.wakeAt > clock.now() else {
+            throw AppError.invalidInput(fieldName: "wakeAt")
         }
 
         let systemAlarm: SystemScheduledAlarm

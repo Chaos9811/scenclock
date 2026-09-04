@@ -58,38 +58,99 @@ public actor InMemoryAnalyticsConsentStore: AnalyticsConsentProviding, AppDataDe
 public actor JSONFileAnalyticsConsentStore: AnalyticsConsentProviding, AppDataDeletionParticipant {
     public nonisolated let participantID = "dev-b-analytics-consent"
     private let fileURL: URL
+    private let safetyMarkerURL: URL
+    /// A failed consent write must not reactivate a previously persisted grant in this process.
+    private var effectiveConsentOverride: AnalyticsConsent?
+    /// Retained for an opportunistic retry on the next read or explicit consent change.
+    private var pendingConsent: AnalyticsConsent?
 
-    public init(fileURL: URL) { self.fileURL = fileURL }
+    public init(fileURL: URL) {
+        self.fileURL = fileURL
+        safetyMarkerURL = fileURL.appendingPathExtension("safety")
+    }
 
     public func currentConsent() async -> AnalyticsConsent {
+        if let pendingConsent {
+            do {
+                try persist(pendingConsent)
+                effectiveConsentOverride = pendingConsent
+                self.pendingConsent = nil
+            } catch {
+                // Keep the fail-closed in-memory value and retry on a later access.
+            }
+            return effectiveConsentOverride ?? .notRequested
+        }
+        if let effectiveConsentOverride { return effectiveConsentOverride }
         guard FileManager.default.fileExists(atPath: fileURL.path),
               let data = try? Data(contentsOf: fileURL),
               let value = try? JSONDecoder().decode(AnalyticsConsent.self, from: data) else {
             return .notRequested
         }
-        return value
+        guard value == .granted else { return value }
+
+        // A durable grant is valid only when its independently persisted safety marker agrees.
+        // Missing, corrupt, or revoked markers are uncertain states and therefore fail closed.
+        guard FileManager.default.fileExists(atPath: safetyMarkerURL.path),
+              let markerData = try? Data(contentsOf: safetyMarkerURL),
+              let marker = try? JSONDecoder().decode(AnalyticsConsent.self, from: markerData) else {
+            return .notRequested
+        }
+        return marker == .granted ? .granted : marker
     }
 
     public func setConsent(_ consent: AnalyticsConsent) async {
+        pendingConsent = consent
+        // Granting is fail-closed until durable; revocation takes effect immediately even if disk fails.
+        effectiveConsentOverride = consent == .granted ? .notRequested : consent
         do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try JSONEncoder().encode(consent).write(to: fileURL, options: .atomic)
+            try persist(consent)
+            effectiveConsentOverride = consent
+            pendingConsent = nil
         } catch {
-            // 同意偏好写入失败不允许阻塞闹钟链路；读取继续安全返回 notRequested。
+            // Do not block the alarm path. The in-memory gate remains fail-closed and retryable.
         }
     }
 
+    private func persist(_ consent: AnalyticsConsent) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        switch consent {
+        case .granted:
+            // A crash between these writes leaves no matching grant marker and is fail-closed.
+            try persistCanonical(consent)
+            try persistSafetyMarker(consent)
+        case .denied, .notRequested:
+            // Invalidate the pre-existing marker before replacing the canonical preference.
+            // This direct write does not require replacing a directory entry, so a failed atomic
+            // canonical write still leaves a cross-process durable revocation fact.
+            try persistSafetyMarker(consent)
+            try persistCanonical(consent)
+        }
+    }
+
+    private func persistCanonical(_ consent: AnalyticsConsent) throws {
+        try JSONEncoder().encode(consent).write(to: fileURL, options: .atomic)
+    }
+
+    private func persistSafetyMarker(_ consent: AnalyticsConsent) throws {
+        try JSONEncoder().encode(consent).write(to: safetyMarkerURL)
+    }
+
     public func deleteAllOwnedData() async -> ParticipantDeletionResult {
+        effectiveConsentOverride = .notRequested
+        pendingConsent = .notRequested
         do {
-            let existed = FileManager.default.fileExists(atPath: fileURL.path)
-            if existed { try FileManager.default.removeItem(at: fileURL) }
+            let canonicalExisted = FileManager.default.fileExists(atPath: fileURL.path)
+            let markerExisted = FileManager.default.fileExists(atPath: safetyMarkerURL.path)
+            if canonicalExisted { try FileManager.default.removeItem(at: fileURL) }
+            if markerExisted { try FileManager.default.removeItem(at: safetyMarkerURL) }
+            pendingConsent = nil
             return ParticipantDeletionResult(
                 participantID: participantID,
                 status: .succeeded,
-                deletedRecordCount: existed ? 1 : 0
+                deletedRecordCount: canonicalExisted || markerExisted ? 1 : 0
             )
         } catch {
             return ParticipantDeletionResult(

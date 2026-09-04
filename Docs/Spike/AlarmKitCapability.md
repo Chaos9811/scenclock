@@ -1,37 +1,41 @@
-# AlarmKit Capability Spike（Gate 5 更新）
+# AlarmKit Capability Spike（Gate 5 真实 SDK 更新）
 
-日期：2026-08-22
+日期：2026-08-23
 
 执行环境：MacBook Air（Apple Silicon）、macOS 26.6.2（25G83）
 
-结论：**已取得部分 SDK 声明证据；真实 iPhone Adapter、Simulator 与真机能力仍 Blocked。**
+结论：**真实 iPhoneOS/iPhoneSimulator SDK 声明、iOS 26.5 runtime 安装/手动启动和真实
+AlarmKit Adapter 编译已验证；Simulator App 自动运行、签名和真机可靠性仍 Blocked。**
 
 ## Toolchain evidence
 
-- `xcode-select -p`：`/Library/Developer/CommandLineTools`。
-- `/Applications` 与 Spotlight 均未发现 Xcode。
-- `xcodebuild -version`：失败，active developer directory 是 CommandLineTools。
-- Swift：Apple Swift 6.3.3（swiftlang-6.3.3.1.3），target `arm64-apple-macosx26.0`。
-- 已安装 base SDK：MacOSX 15.4、MacOSX 26.5；没有 `iPhoneOS*.sdk` 或
-  `iPhoneSimulator*.sdk`，`xcrun --sdk iphoneos/iphonesimulator` 均失败。
-- 没有可用 Simulator 管理工具，也未发现连接的 iPhone/iPad。
-- MacOSX 26.5 SDK 由 Swift 6.3.2 构建，与当前 6.3.3 compiler 不匹配；本机生产构建只能用
-  临时 `-downgrade-typecheck-interface-error` 取证路径，不能替代 Xcode/iPhoneOS 构建。
+- `xcode-select -p`：`/Applications/Xcode.app/Contents/Developer`。
+- Xcode：26.6（build 17F113）。
+- Swift：Apple Swift 6.3.3（swiftlang-6.3.3.1.3）。
+- iPhoneOS SDK：
+  `/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk`。
+- iPhoneSimulator SDK：
+  `/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk`。
+- `xcodebuild -showsdks`：iOS 26.5 与 iOS Simulator 26.5 均可见。
+- 本机无有效代码签名 identity；未发现已连接且受信任的目标 iPhone。
+- 已安装 iOS 26.5 Simulator runtime（build `23F77`，约 19 GB），本机 metadata 存在
+  iPhone 17 Pro；历史 boot metadata 不作为本轮当前运行证据。
+- Codex 会话仍无法连接 CoreSimulator/CoreDevice XPC；本轮 `xcodebuild test` 指定 iPhone 17 Pro /
+  iOS 26.5 时退出 70，`simctl` list/install/launch 均失败，因此不能枚举可用 destination、
+  安装 App、启动 App 或抓取 Simulator UI；不得把手动 boot 描述成 App run。
 
 ## Installed AlarmKit declaration evidence
 
-在以下只读路径发现 335 行 AlarmKit Swift interface：
+已直接读取真实 iPhoneOS SDK 的 335 行 Swift interface：
 
 ```text
-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk/System/iOSSupport/
-System/Library/Frameworks/AlarmKit.framework/Versions/A/Modules/
-AlarmKit.swiftmodule/arm64e-apple-ios-macabi.swiftinterface
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/
+iPhoneOS26.5.sdk/System/Library/Frameworks/AlarmKit.framework/Modules/
+AlarmKit.swiftmodule/arm64e-apple-ios.swiftinterface
 ```
 
-接口元数据：Swift 6.3.2，target `arm64e-apple-ios19.0-macabi`，AlarmKit user module
-`2303.5.3`。所有公开类型标记 iOS 26+，同时明确 `macCatalyst, unavailable`。
-
-已直接核对的声明：
+接口元数据：Swift 6.3.2，target `arm64e-apple-ios26.5`，AlarmKit user module
+`2303.5.3`。已直接核对：
 
 - 授权：`AlarmManager.authorizationState`、`requestAuthorization()`、
   `authorizationUpdates`；状态为 `notDetermined / denied / authorized`。
@@ -41,44 +45,64 @@ AlarmKit.swiftmodule/arm64e-apple-ios-macabi.swiftinterface
 - 系统事实：`AlarmManager.alarms`（throws）、`alarmUpdates`；Alarm 状态包含
   `scheduled / countdown / paused / alerting`。
 - 取消/停止：`cancel(id:)` 与 `stop(id:)` 均为 throwing API，另有 pause/resume/countdown。
-- 次操作：`AlarmPresentation.Alert` 只有一个可选 `secondaryButton` 与对应 behavior；
-  配置只接受一个 `secondaryIntent`。不能同时假设 Open 和 Snooze 可见。
-- 声音：配置使用 `ActivityKit.AlertConfiguration.AlertSound`；同 SDK 声明提供
-  `.default` 与 `.named(String)`。
-- iOS 26.1 新增不带 `stopButton` 的 Alert initializer；包含 `stopButton` 的旧 initializer
-  已标记 deprecated。实际最低系统兼容写法仍需 iPhoneOS SDK 编译确认。
+- 次操作：Alert 只有一个可选 `secondaryButton` 与 behavior；配置只接受一个
+  `secondaryIntent`，不能同时假设 Open 和 Snooze 可见。
+- 声音：`ActivityKit.AlertConfiguration.AlertSound.default/named(String)`。
+- iOS 26.1 新增不带 `stopButton` 的 Alert initializer；带 stopButton 的旧 initializer 已 deprecated。
+- AppIntents：自定义 AlarmKit 按钮要求 `LiveActivityIntent`；iOS 26 前台模式通过
+  `supportedModes` 表达。
 
-接口中没有找到可据以确认的 AlarmKit entitlement 或 usage-description key。不得根据名称猜测；
-必须由完整 Xcode/iPhoneOS SDK、签名能力和 Apple 开发者账户实际结果确认。
+## Authorization, entitlement and signing evidence
 
-## Safe implementation completed without system claims
+- Apple 官方 [Scheduling an alarm with AlarmKit](https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit)
+  与 [NSAlarmKitUsageDescription](https://developer.apple.com/documentation/BundleResources/Information-Property-List/NSAlarmKitUsageDescription)
+  明确要求 App Info.plist 包含非空 `NSAlarmKitUsageDescription`；缺失或空值时不能排程。
+- Apple 官方 [WWDC25 session 230](https://developer.apple.com/videos/play/wwdc2025/230/)
+  明确授权可在首次排程时由系统请求，也可调用 `requestAuthorization()` 手动请求；本项目按冻结规则
+  只在用户正式确认时请求。
+- 上述官方资料没有列出额外 AlarmKit entitlement。仓库因此不添加
+  `com.apple.developer.alarmkit` 或 Critical Alerts entitlement，也不根据论坛内容猜测。
+- `Configuration/Info.plist` 已加入经过官方文档确认的 usage description；生成 App 中已核对该 key
+  与中性开发 Bundle ID。
+- 本机无签名 identity/受信任真机，实际 capability、provisioning profile 与设备签名结果仍 Blocked。
 
-- `AlarmSystemScheduling` 仍是唯一系统边界；AlarmKit 类型不会离开 AlarmCore。
-- `UnsupportedAlarmSystemScheduler` 在当前环境继续返回 `alarmUnsupportedSystem`，不产生 ID/Receipt。
-- 正式确认在取得权限后先 reconcile；local-only、system-only 或 orphan 时不会返回旧成功 Receipt，
-  也不会盲目重复排程。
-- 权限拒绝后返回设置页的恢复路径复用同一 commandID；只有实际得到一致 scheduled Receipt
-  才记录 permission recovery success。
-- JSON 重启恢复、stale Receipt、持久化 orphan 的测试已新增；本机完成解析与类型检查，
-  正式执行等待 GitHub macOS CI。
+## Safe implementation completed
+
+- 创建最小 iOS 26+ `ScenClock` App target、Xcode project、workspace 与共享 scheme。
+- 根 Swift Package 增加 iOS 26.0 平台，macOS 13 基线不变。
+- AppContainer 装配现有 `AlarmPlanCoordinator` 与 `ApplicationLifecycleCoordinator`；CR-006 后生命周期
+  保持 alarm reconcile → Stop inbox drain → PlanRefresh，失败隔离且不会从 drain 调用 Alarm 排程/取消。
+- PR #5 已合入 main；AppContainer 现装配 A 的真实 EventKit/WeatherKit Provider、设置服务、
+  偏好持久化与唯一 `PlanRefreshCoordinator`，未复制或修改 A 的 Provider/计划业务逻辑。
+- iOS App 已装配 `AlarmKitSystemScheduler`。只有该 Adapter 文件导入 AlarmKit/AppIntents；框架类型
+  不离开 AlarmCore。实现覆盖授权映射、固定时间排程、真实 UUID、取消幂等与系统 ID 查询。
+- daily 使用唯一 Snooze countdown 次操作；important-day 使用唯一 Open App `LiveActivityIntent`；
+  iOS 26.0/26.1 Alert initializer 均按真实 SDK availability 编译。
+- 当前未交付自定义声音资源，所有自定义预设在排程前安全回退 system default 并如实标记 Receipt；
+  `.named` 资源成功路径仍等待实际音频素材与真机验证。
+- Alarm/Wake 持久化继续使用 B 分域 JSON；A review `5008851756` 批准后新增独立
+  `alarm-stop-inbox-v1.json`，不修改既有 Alarm/Wake Snapshot，也未创建共享 SwiftData Schema。
+- Wake Check 第二闹钟继续默认关闭。
+- `xcodebuild` 的 iPhoneSimulator 26.5 Debug 双架构 build 与 iPhoneOS 26.5 Release arm64 build
+  均成功，真实 Adapter/AppIntent 已参与编译。该结果不代表 App 已在 Simulator 或真机运行。
 
 ## Still blocked / not verified
 
-- 用真实 iPhoneOS SDK 编译 `AlarmManager` Adapter。
-- 实际 entitlement、Info.plist 权限说明、签名与付费账户要求。
-- `schedule`/`cancel` 的设备幂等性、取消不存在 ID 的行为及系统上限错误。
-- 自定义声音文件名、格式、时长、循环、触觉、音量和失败后的安全回退事务。
-- daily Snooze 与 important-day Open App 的真实 Intent/前台打开行为。
-- 前台、后台、强杀、重启、静音、专注、低电量与时区变化。
-- 第二 AlarmKit 闹钟作为 Wake Check 的共存、取消和可靠性。
+- 从当前 Codex 会话附着已启动的 Simulator destination，安装并运行 App、抓取 UI/日志。
+- 在 Simulator 执行授权、排程、取消、reconcile 与 App 重启路径；Simulator 不能证明的行为继续转真机。
+- 设备授权、排程、真实 AlarmKit ID、取消、停止、响铃与 App 前台恢复。
+- provisioning/capability、签名、付费账户要求。
+- 自定义声音文件格式/时长与失败后回退事务。
+- daily Snooze 与 important-day Open App 的真实 Intent 行为。
+- 强杀、重启、静音、专注、低电量、时区变化。
+- 第二 AlarmKit 闹钟 Wake Check 的共存、取消和可靠性。
 
 ## Product impact and stop decision
 
-- 本分支不新增 `import AlarmKit` 的生产 Adapter；否则无法在当前 iPhoneOS SDK 上编译验证。
-- Wake Check 第二闹钟 feature flag 继续默认关闭；Receipt 只报告
-  `behindFeatureFlagDisabled`。
-- 自定义声音在真实 Adapter 合入前继续使用安全失败路径；不生成占位素材。
-- App target、entitlement、Info.plist、Package/workspace 变更已单独起草 CR-003，A 批准前不实施。
+- 仅 `Packages/AlarmCore/Sources/AlarmKitSystemScheduler.swift` 导入 AlarmKit/AppIntents；Adapter 已编译，
+  系统行为仍未宣称通过。
+- Simulator build 成功不等于 Simulator run，更不等于真机可靠性。
+- 任何 unsupported/denied 路径都不会生成成功 Receipt。
 - Gate 5 与 Release Gate 均不得标记为通过。
 
 ## Reproduction commands
@@ -86,10 +110,14 @@ AlarmKit.swiftmodule/arm64e-apple-ios-macabi.swiftinterface
 ```bash
 xcode-select -p
 xcodebuild -version
-xcrun swift -version
+swift --version
 xcrun --sdk iphoneos --show-sdk-path
 xcrun --sdk iphonesimulator --show-sdk-path
-find /Applications -maxdepth 2 -type d -name 'Xcode*.app' -print
-find /Library/Developer/CommandLineTools -iname '*AlarmKit*' -print
+xcodebuild -showsdks
+xcrun simctl list runtimes
+xcrun simctl list devices available
+security find-identity -v -p codesigning
 sed -n '1,360p' <AlarmKit.swiftinterface>
+xcodebuild -list -project ScenClock.xcodeproj
+xcodebuild -project ScenClock.xcodeproj -scheme ScenClock -sdk iphonesimulator build
 ```
